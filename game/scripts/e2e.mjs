@@ -390,7 +390,8 @@ async function main() {
     assert(await page.locator(copyBtnSel).isVisible(), '复印台列出木料');
     const woodBefore = await page.evaluate(() => {
       const inv = window.__yunshang.getState().inventory;
-      return Object.entries(inv).filter(([k]) => k.startsWith('wood|')).reduce((a, [, v]) => a + v, 0);
+      const total = Object.entries(inv).filter(([k]) => k.startsWith('wood|')).reduce((a, [, v]) => a + v, 0);
+      return { total, stack: inv['wood|1|n'] ?? 0 };
     });
     await page.click(copyBtnSel);
     await page.waitForTimeout(250);
@@ -400,7 +401,12 @@ async function main() {
       return Object.entries(inv).filter(([k]) => k.startsWith('wood|')).reduce((a, [, v]) => a + v, 0);
     });
     assert(sCopy.copiesUsed === 1, '复印次数 +1');
-    assert(woodAfter === woodBefore * 2, `木料翻倍（${woodBefore} → ${woodAfter}）`);
+    // 云海垂钓可能钓到别的品质木料，按所复制的那一堆校验（wood|1|n 翻倍）
+    assert(woodBefore.stack > 0, `存在待复制的普通木料堆（${woodBefore.stack}）`);
+    assert(
+      woodAfter === woodBefore.total + woodBefore.stack,
+      `木料按堆翻倍（${woodBefore.total} + ${woodBefore.stack} → ${woodAfter}）`,
+    );
     assert(Object.keys(sCopy.inventory).some((k) => k.startsWith('wood|') && k.endsWith('|c')), '生成带复印标记的堆叠');
     const copyText = await page.locator('[data-modal="copy"] [data-copy-cd-text]').textContent();
     assert(/冷却/.test(copyText), '复印后显示冷却倒计时');
