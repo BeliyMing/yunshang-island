@@ -88,13 +88,13 @@ export interface TensionConfig {
 }
 
 export const BASE_TENSION_CONFIG: TensionConfig = {
-  zoneHalf: 0.165,
-  coreHalf: 0.065,
-  progressGain: 0.25,
-  progressLoss: 0.1,
-  reelSpeed: 0.95,
-  fallSpeed: 0.82,
-  startProgress: 0.2,
+  zoneHalf: 0.22,
+  coreHalf: 0.1,
+  progressGain: 0.3,
+  progressLoss: 0.07,
+  reelSpeed: 0.92,
+  fallSpeed: 0.78,
+  startProgress: 0.25,
   amplitude: 0.3,
   perfectRatio: 0.8,
   startMarker: 0.5,
@@ -102,17 +102,14 @@ export const BASE_TENSION_CONFIG: TensionConfig = {
 
 export function tensionConfig(talent: TalentId): TensionConfig {
   if (talent === 'angler') {
-    return { ...BASE_TENSION_CONFIG, zoneHalf: 0.2, coreHalf: 0.08 };
+    return { ...BASE_TENSION_CONFIG, zoneHalf: 0.26, coreHalf: 0.12 };
   }
   return { ...BASE_TENSION_CONFIG };
 }
 
 /** 绿区中心轨迹：平滑的鱼挣扎摆动，0.18–0.82 之间。 */
 export function zoneCenterAt(elapsed: number, phaseOffset = 0): number {
-  const raw =
-    0.5 +
-    0.24 * Math.sin(elapsed * 1.35 + phaseOffset) +
-    0.08 * Math.sin(elapsed * 2.6 + phaseOffset * 1.7);
+  const raw = 0.5 + 0.2 * Math.sin(elapsed * 1.15 + phaseOffset) + 0.06 * Math.sin(elapsed * 2.2 + phaseOffset * 1.7);
   return Math.max(0.18, Math.min(0.82, raw));
 }
 

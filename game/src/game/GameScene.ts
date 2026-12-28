@@ -267,6 +267,7 @@ export class GameScene extends Phaser.Scene {
   private touchParryJustPressed = false;
   private towerTimers = new Map<number, number>();
   private lastCursor = '';
+  private touchUi = false;
 
   private buildSelection: BuildingType | null = null;
 
@@ -303,8 +304,11 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     createAllTextures(this);
     createPlayerOutfitTexture(this, this.state.equipment);
+    this.cameras.main.setZoom(2);
+    this.cameras.main.centerOn(320, 180);
     this.cameras.main.setRoundPixels(true);
     this.input.mouse?.disableContextMenu();
+    this.touchUi = false;
 
     this.cloudRng = rngFrom(this.state.seed, 'clouds');
     this.elapsed = 0;
@@ -352,9 +356,9 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- setup
 
   private createBackground(): void {
-    this.bgDay = this.add.image(320, 180, 'bg-day').setDepth(-100);
-    this.bgDusk = this.add.image(320, 180, 'bg-dusk').setDepth(-99).setAlpha(0);
-    this.bgNight = this.add.image(320, 180, 'bg-night').setDepth(-98).setAlpha(0);
+    this.bgDay = this.add.image(320, 180, 'bg-day').setScale(0.5).setDepth(-100);
+    this.bgDusk = this.add.image(320, 180, 'bg-dusk').setScale(0.5).setDepth(-99).setAlpha(0);
+    this.bgNight = this.add.image(320, 180, 'bg-night').setScale(0.5).setDepth(-98).setAlpha(0);
 
     const bigClouds: [number, number, string, number, number][] = [
       [48, 304, '#ffffff', 4.2, -74],
@@ -369,7 +373,7 @@ export class GameScene extends Phaser.Scene {
       const img = this.add
         .image(x, y, 'cloud-white')
         .setTint(Phaser.Display.Color.HexStringToColor(tint).color)
-        .setScale(scale)
+        .setScale(scale * 0.5)
         .setAlpha(0.86)
         .setDepth(depth);
       this.tweens.add({
@@ -384,13 +388,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createIsland(): void {
-    this.add.image(320, 318, 'island-under').setOrigin(0.5, 0).setDepth(-40);
+    this.add.image(320, 318, 'island-under').setOrigin(0.5, 0).setScale(0.5).setDepth(-40);
 
     for (let row = 0; row < ISLAND.rows; row += 1) {
       for (let col = 0; col < ISLAND.cols; col += 1) {
         const variant = (col * 5 + row * 3 + ((col * row) % 4)) % 4;
         this.add
           .image(ISLAND.x + col * ISLAND.tile + 16, ISLAND.y + row * ISLAND.tile + 16, `grass-${variant}`)
+          .setScale(0.5)
           .setDepth(0);
       }
     }
@@ -421,6 +426,7 @@ export class GameScene extends Phaser.Scene {
     this.coreImage = this.add
       .image(rect.cx, rect.y + rect.h + 8, 'core')
       .setOrigin(0.5, 1)
+      .setScale(0.5)
       .setDepth(100 + rect.y + rect.h);
   }
 
@@ -434,18 +440,20 @@ export class GameScene extends Phaser.Scene {
       .setDepth(856)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0)
-      .setScale(1.6);
-    this.moon = this.add.image(584, 42, 'moon').setDepth(857).setAlpha(0);
+      .setScale(0.8);
+    this.moon = this.add.image(584, 42, 'moon').setScale(0.5).setDepth(857).setAlpha(0);
 
     const coreRect = coreRectPx();
     // 岛心两扇窗的暖光（位于夜色遮罩之上）
     const leftGlow = this.add
       .image(coreRect.x + 25, coreRect.y + 62, 'glow')
+      .setScale(0.5)
       .setDepth(855)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0);
     const rightGlow = this.add
       .image(coreRect.x + 71, coreRect.y + 62, 'glow')
+      .setScale(0.5)
       .setDepth(855)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0);
@@ -505,6 +513,7 @@ export class GameScene extends Phaser.Scene {
     this.ghostSprite = this.add
       .image(0, 0, 'bld-dock')
       .setOrigin(0.5, 1)
+      .setScale(0.39)
       .setDepth(820)
       .setVisible(false)
       .setAlpha(0.78);
@@ -523,15 +532,15 @@ export class GameScene extends Phaser.Scene {
         baseY,
         speed: 7 + this.cloudRng() * 8,
         bobPhase: this.cloudRng() * Math.PI * 2,
-        sprite: this.add.image(x, baseY, `cloud-${type}`).setDepth(500),
+        sprite: this.add.image(x, baseY, `cloud-${type}`).setScale(0.5).setDepth(500),
         label: this.add
-          .text(x, baseY + 15, CLOUDS[type].name, {
+          .text(x, baseY + 16, CLOUDS[type].name, {
             fontFamily: FONT,
             fontSize: '9px',
             fontStyle: 'bold',
-            color: '#233454',
-            backgroundColor: 'rgba(255,255,255,0.8)',
-            padding: { x: 3, y: 1 },
+            color: '#ffe9a8',
+            backgroundColor: 'rgba(22,32,63,0.88)',
+            padding: { x: 4, y: 2 },
             resolution: 2,
           })
           .setOrigin(0.5, 0)
@@ -581,8 +590,8 @@ export class GameScene extends Phaser.Scene {
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => this.onPointerDown(pointer));
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      this.pointerX = pointer.x;
-      this.pointerY = pointer.y;
+      this.pointerX = pointer.worldX;
+      this.pointerY = pointer.worldY;
       this.pointerInWorld = true;
     });
     this.input.on('gameout', () => {
@@ -629,7 +638,7 @@ export class GameScene extends Phaser.Scene {
     const texPrefix = isLvbu ? 'lvbu' : 'player-fit';
     const baseHp = isLvbu ? 200 : 120 + equipHpBonus(this.state.equipment);
     const shadow = this.add.ellipse(x, y + 1, isLvbu ? 24 : 20, 7, 0x1f2540, 0.28).setDepth(90);
-    const sprite = this.add.sprite(x, y + 2, `${texPrefix}-0`).setOrigin(0.5, 1);
+    const sprite = this.add.sprite(x, y + 2, `${texPrefix}-0`).setOrigin(0.5, 1).setScale(0.5);
     sprite.setDepth(100 + y);
     const actor: Actor = {
       kind,
@@ -791,18 +800,18 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- clouds
 
   private applyCloudVisual(cloud: CloudEntity): void {
-    cloud.sprite.setTexture(`cloud-${cloud.type}`);
+    cloud.sprite.setTexture(`cloud-${cloud.type}`).setScale(0.5);
     const labelColors: Record<CloudType, string> = {
-      white: '#2a4364',
-      rain: '#1d5f9e',
-      color: '#8a2a78',
-      gold: '#8a5a08',
-      black: '#8a1b1b',
+      white: '#fff7dc',
+      rain: '#bfe6ff',
+      color: '#ffd0f0',
+      gold: '#ffe27a',
+      black: '#ffb0b0',
     };
     cloud.label
       .setText(CLOUDS[cloud.type].name)
       .setColor(labelColors[cloud.type])
-      .setBackgroundColor(cloud.type === 'black' ? 'rgba(255,220,220,0.88)' : 'rgba(255,255,255,0.8)');
+      .setBackgroundColor(cloud.type === 'black' ? 'rgba(58,20,32,0.9)' : 'rgba(22,32,63,0.88)');
   }
 
   private setCloudType(cloud: CloudEntity, type: CloudType): void {
@@ -840,14 +849,14 @@ export class GameScene extends Phaser.Scene {
       }
       const bob = Math.sin(this.elapsed * 1.3 + cloud.bobPhase) * 1.6;
       cloud.sprite.setPosition(Math.round(cloud.x), Math.round(cloud.baseY + bob));
-      cloud.label.setPosition(Math.round(cloud.x), Math.round(cloud.baseY + bob + 15));
+      cloud.label.setPosition(Math.round(cloud.x), Math.round(cloud.baseY + bob + 16));
     }
   }
 
   private findCloudAt(x: number, y: number): CloudEntity | null {
     for (let i = this.clouds.length - 1; i >= 0; i -= 1) {
       const cloud = this.clouds[i];
-      if (Math.abs(x - cloud.x) <= 33 && y >= cloud.baseY - 22 && y <= cloud.baseY + 30) {
+      if (Math.abs(x - cloud.x) <= 38 && y >= cloud.baseY - 26 && y <= cloud.baseY + 36) {
         return cloud;
       }
     }
@@ -863,8 +872,8 @@ export class GameScene extends Phaser.Scene {
 
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     if (this.uiPaused) return;
-    this.pointerX = pointer.x;
-    this.pointerY = pointer.y;
+    this.pointerX = pointer.worldX;
+    this.pointerY = pointer.worldY;
     this.pointerInWorld = true;
     const right = pointer.rightButtonDown();
 
@@ -880,7 +889,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.buildSelection) {
-      this.tryPlaceAtPointer(pointer.x, pointer.y);
+      this.tryPlaceAtPointer(pointer.worldX, pointer.worldY);
       return;
     }
 
@@ -897,14 +906,16 @@ export class GameScene extends Phaser.Scene {
     }
 
     const core = coreRectPx();
-    if (core.x <= pointer.x && pointer.x <= core.x + core.w && core.y <= pointer.y && pointer.y <= core.y + core.h + 10) {
+    const px = pointer.worldX;
+    const py = pointer.worldY;
+    if (core.x <= px && px <= core.x + core.w && core.y <= py && py <= core.y + core.h + 10) {
       this.api.openCoreMenu();
       return;
     }
 
     const phase = getPhase(this.state.time);
     if (phase !== 'night') {
-      const cloud = this.findCloudAt(pointer.x, pointer.y);
+      const cloud = this.findCloudAt(px, py);
       if (cloud) this.beginCharge(cloud);
       return;
     }
@@ -923,6 +934,20 @@ export class GameScene extends Phaser.Scene {
   setTouchReelHold(hold: boolean): void {
     if (this.fishing.phase === 'tension') this.touchReelHold = hold;
     else this.touchReelHold = false;
+  }
+
+  setTouchUi(enabled: boolean): void {
+    this.touchUi = enabled;
+  }
+
+  /** 触屏大面板的“提竿”入口 */
+  touchHook(): void {
+    if (this.fishing.phase === 'bite') this.hookNow();
+  }
+
+  /** 触屏大面板的“抄网”入口 */
+  touchNet(): void {
+    this.tryNet();
   }
 
   private beginCharge(cloud: CloudEntity): void {
@@ -1020,7 +1045,7 @@ export class GameScene extends Phaser.Scene {
       f.waitLeft -= dt;
       if (f.waitLeft <= 0) {
         f.phase = 'bite';
-        f.biteLeft = 1.7;
+        f.biteLeft = 2.2;
         sfx.play('bite');
       }
       return;
@@ -1487,7 +1512,7 @@ export class GameScene extends Phaser.Scene {
     this.nightAlpha = Phaser.Math.Linear(this.nightAlpha, targetNight, lerp);
     this.bgDusk.setAlpha(this.duskAlpha);
     this.bgNight.setAlpha(this.nightAlpha);
-    this.nightTint.setAlpha(this.nightAlpha * 0.18 + this.duskAlpha * 0.04);
+    this.nightTint.setAlpha(this.nightAlpha * 0.32 + this.duskAlpha * 0.07);
     const moonA = Math.max(this.nightAlpha * 0.95, this.duskAlpha * 0.32);
     this.moon.setAlpha(moonA);
     this.moonGlow.setAlpha(moonA * 0.65);
@@ -2335,7 +2360,7 @@ export class GameScene extends Phaser.Scene {
 
   private createEnemy(x: number, y: number, hp: number, dmg: number, speed: number): Enemy {
     const shadow = this.add.ellipse(x, y + 1, 18, 6, 0x1f2540, 0.28).setDepth(90);
-    const sprite = this.add.sprite(x, y + 2, 'pig-0').setOrigin(0.5, 1).setDepth(100 + y);
+    const sprite = this.add.sprite(x, y + 2, 'pig-0').setOrigin(0.5, 1).setScale(0.5).setDepth(100 + y);
     const enemy: Enemy = {
       id: this.nextEnemyId++,
       x,
@@ -2626,6 +2651,7 @@ export class GameScene extends Phaser.Scene {
     const img = this.add
       .image(rect.cx, rect.y + rect.h + extra, `bld-${b.type}`)
       .setOrigin(0.5, 1)
+      .setScale(0.5)
       .setDepth(100 + rect.y + rect.h);
     this.buildingViews.set(b.id, { img, shadow });
   }
@@ -2919,6 +2945,10 @@ export class GameScene extends Phaser.Scene {
         .setText('蓄力中… 松开抛竿');
       return;
     }
+    if (this.touchUi && (f.phase === 'waiting' || f.phase === 'bite' || f.phase === 'tension')) {
+      // 触屏端由 DOM 大面板接管钓鱼交互
+      return;
+    }
     if (f.phase === 'waiting') {
       this.pillBg(g, 320, 326, 188, 24);
       this.fishingTitle
@@ -2941,7 +2971,7 @@ export class GameScene extends Phaser.Scene {
       this.fishingSub
         .setVisible(true)
         .setPosition(320, 333)
-        .setText('点击画面 / 按空格（1.7 秒内）');
+        .setText('点击画面 / 按空格（2.2 秒内）');
       return;
     }
     if (f.phase !== 'tension') return;

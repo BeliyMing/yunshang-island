@@ -128,7 +128,7 @@ function formatSeconds(ms: number): string {
 const HELP_ITEMS: { keys: string[]; title: string; text: string }[] = [
   { keys: ['W', 'A', 'S', 'D'], title: '移动', text: '方向键同样可用；当前领队自动避开建筑与岛心。' },
   { keys: ['F'], title: '抛竿', text: '白天按 F 向最近的云团抛竿，也可以直接点击天空中的云团。' },
-  { keys: ['按住左键', 'Space'], title: '收线', text: '咬钩时点击 / 按 Space 提竿；张力阶段按住收线，把指针稳在绿区，进度 ≥65% 按 Space 抄网。完美收线品质更高。' },
+  { keys: ['按住左键', 'Space'], title: '收线', text: '咬钩时点击 / 按 Space 提竿；张力阶段按住收线，把指针稳在绿区，进度 ≥65% 按 Space 抄网。完美收线品质更高。手机端：底部大面板一键提竿，按住「收线」按钮即可。' },
   { keys: ['左键'], title: '普攻', text: '三段连击，自动瞄准锁定目标或附近猪人。' },
   { keys: ['右键'], title: '技能', text: '范围技能，冷却好了就放；建造模式下右键是取消建造。' },
   { keys: ['R'], title: '大招', text: '终极技能（冷却 18–20 秒）；吕布 AI 在敌人 ≥2 时也会释放。' },
@@ -141,7 +141,7 @@ const HELP_ITEMS: { keys: string[]; title: string; text: string }[] = [
   { keys: ['K'], title: '衣装间', text: '更换上装 / 下装 / 帽饰 / 饰品：纸娃娃立绘、部位槽位图标、HUD 衣装条与岛上外观同步更新，并改变生命上限。' },
   { keys: ['C'], title: '复印台', text: '仅【无限复制】天赋可用：复制资源/食物/钓竿，数量翻倍、品质降 1 档；M1 冷却 90 秒。' },
   { keys: ['T', 'I', 'N'], title: '交易 / 背包 / 命盘', text: 'T 码头交易，I 查看背包与装备，N 查看天赋、特质与统计。' },
-  { keys: ['1', 'Esc'], title: '鱼汤与菜单', text: '1 喝鱼汤恢复 45 点生命；Esc 关闭弹窗 / 取消建造 / 打开菜单。触屏：左侧摇杆移动，右侧按钮战斗，钓鱼时按住画面收线。' },
+  { keys: ['1', 'Esc'], title: '鱼汤与菜单', text: '1 喝鱼汤恢复 45 点生命；Esc 关闭弹窗 / 取消建造 / 打开菜单。触屏：左侧摇杆移动，右侧按钮战斗；钓鱼时底部弹出大面板，依次点「提竿」、按住「收线」、≥65% 点「抄网」。' },
 ];
 
 export class App {
@@ -170,12 +170,17 @@ export class App {
   private hudCache = new Map<string, string>();
   private tickTimer: number | null = null;
   private hintTimer: number | null = null;
+  private fishRaf: number | null = null;
   private audioUnlocked = false;
 
   constructor() {
     this.touchMode = this.detectTouchMode();
     this.initAudioPreference();
     this.bindGlobalEvents();
+    this.bindFishPanel();
+    this.layoutTouchOverlays();
+    window.addEventListener('resize', () => this.layoutTouchOverlays());
+    window.addEventListener('orientationchange', () => this.layoutTouchOverlays());
     this.initTitle();
     this.installDebugApi();
     this.tickTimer = window.setInterval(() => this.onTick(), 250);
@@ -509,12 +514,19 @@ export class App {
     this.showScreen('game');
     const screenEl = byId('game-screen');
     screenEl.classList.toggle('touch-device', this.touchMode);
+    screenEl.classList.remove('fishing-mode');
+    const fishPanel = document.getElementById('fish-panel');
+    if (fishPanel) {
+      fishPanel.classList.add('hidden');
+      fishPanel.dataset.phase = 'idle';
+    }
     const touchLayer = byId('touch-layer');
     touchLayer.classList.toggle('hidden', !this.touchMode);
     if (this.touchMode) this.setupTouchControls();
     byId('sidebar').classList.remove('open', 'closed');
     byId('build-palette').classList.add('hidden');
     byId('canvas-hint').classList.add('hidden');
+    this.startFishingPanelLoop();
 
     this.initChannels();
     this.renderActionBar();
@@ -540,16 +552,16 @@ export class App {
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       parent,
-      width: 640,
-      height: 360,
-      backgroundColor: '#5cc2ee',
+      width: 1280,
+      height: 720,
+      backgroundColor: '#2a7fd4',
       pixelArt: true,
       roundPixels: true,
       scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
-        width: 640,
-        height: 360,
+        width: 1280,
+        height: 720,
       },
       render: { antialias: false, pixelArt: true, roundPixels: true },
       audio: { noAudio: true },
@@ -577,6 +589,7 @@ export class App {
       }
       this.scene = s;
       this.sceneReady = true;
+      s.setTouchUi(this.touchMode);
       if (this.buildActive && this.buildSelected) s.setBuildType(this.buildSelected);
       this.updateHud();
       if (this.pendingTutorial) {
@@ -590,6 +603,11 @@ export class App {
   private returnToTitle(): void {
     if (this.state && this.screen === 'game') saveRun(this.state);
     this.closeModal(true);
+    this.stopFishingPanelLoop();
+    const screenEl = document.getElementById('game-screen');
+    if (screenEl) screenEl.classList.remove('fishing-mode');
+    const fishPanel = document.getElementById('fish-panel');
+    if (fishPanel) fishPanel.classList.add('hidden');
     this.canvasObserver?.disconnect();
     this.canvasObserver = null;
     if (this.game) {
@@ -1207,7 +1225,7 @@ export class App {
       const name = def ? def.name : '未穿戴';
       const hp = def && def.hpBonus > 0 ? `生命上限 +${def.hpBonus}` : '&nbsp;';
       return `<button type="button" class="slot-card ${s.id === slot ? 'selected' : ''}" data-act="equip-slot" data-slot="${s.id}" data-equipped-id="${id ?? ''}" data-equipped-${s.id}="${id ?? ''}" title="${esc(s.hint)}">
-        <canvas width="32" height="32" data-slot-icon="${s.id}"></canvas>
+        <canvas width="64" height="64" data-slot-icon="${s.id}"></canvas>
         <span class="slot-meta">
           <span class="slot-kind">${esc(s.label)}</span>
           <span class="slot-item ${def ? '' : 'empty'}" data-slot-name="${s.id}">${esc(name)}</span>
@@ -1227,7 +1245,7 @@ export class App {
         const def = EQUIPMENT[id];
         const hpText = def.hpBonus > 0 ? `生命上限 +${def.hpBonus}` : '外观变化（无生命加成）';
         return `<div class="choice-card" data-choice-item="${id}">
-          <canvas width="32" height="32" data-choice-icon="${id}"></canvas>
+          <canvas width="64" height="64" data-choice-icon="${id}"></canvas>
           <div class="choice-info">
             <div class="choice-name">${esc(def.name)}${qty > 1 ? ` <span class="tag tag-gold">×${qty}</span>` : ''}</div>
             <div class="choice-hp">${esc(hpText)}</div>
@@ -1242,7 +1260,7 @@ export class App {
       <div class="equip-layout" data-equip-root data-equipped-top="${topId ?? ''}" data-equipped-bottom="${bottomId ?? ''}" data-equipped-hat="${hatId ?? ''}" data-equipped-trinket="${trinketId ?? ''}">
         <div class="paper-card">
           <div class="paper-label">岛主 · 纸娃娃</div>
-          <div class="paper-stage"><canvas width="32" height="38" data-paperdoll></canvas></div>
+          <div class="paper-stage"><canvas width="64" height="76" data-paperdoll></canvas></div>
           <div class="paper-name">${esc(state.name)} <span class="muted">#${esc(state.playerId)}</span></div>
           <div class="paper-summary">${paperRows}</div>
           <div class="paper-hp">生命上限加成 <strong>+${bonus}</strong><br/>岛主生命上限 = 120 + ${bonus} = <strong>${120 + bonus}</strong></div>
@@ -1992,6 +2010,190 @@ export class App {
     window.addEventListener('touchmove', this.syncCanvasBounds, { capture: true });
   }
 
+  // ================================================================ mobile fishing panel
+
+  /** 竖屏手机：触屏控件与钓鱼大面板移到画布下方的拇指区；其余情况叠在画布内 */
+  private layoutTouchOverlays(): void {
+    const layer = document.getElementById('touch-layer');
+    const panel = document.getElementById('fish-panel');
+    const stage = document.getElementById('stage-wrap');
+    const canvasWrap = document.getElementById('canvas-wrap');
+    if (!layer || !panel || !stage || !canvasWrap) return;
+    const portraitPhone =
+      this.touchMode && window.innerWidth <= 820 && window.innerHeight > window.innerWidth;
+    const host = portraitPhone ? stage : canvasWrap;
+    stage.classList.toggle('portrait-zone', portraitPhone);
+    if (layer.parentElement !== host) host.appendChild(layer);
+    if (panel.parentElement !== host) host.appendChild(panel);
+  }
+
+  private bindFishPanel(): void {
+    const panel = document.getElementById('fish-panel');
+    if (!panel) return;
+    const btn = panel.querySelector<HTMLButtonElement>('[data-fp="btn"]');
+    const net = panel.querySelector<HTMLButtonElement>('[data-fp="net"]');
+    const stop = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const currentScene = (): GameScene | null =>
+      this.screen === 'game' && !this.modalKind ? this.scene : null;
+    if (btn) {
+      btn.addEventListener(
+        'pointerdown',
+        (e) => {
+          stop(e);
+          const s = currentScene();
+          if (!s) return;
+          if (btn.dataset.action === 'hook') {
+            s.touchHook();
+          } else if (btn.dataset.action === 'reel') {
+            try {
+              btn.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            btn.classList.add('holding');
+            s.setTouchReelHold(true);
+          }
+        },
+        { passive: false },
+      );
+      const release = (e: Event) => {
+        stop(e);
+        btn.classList.remove('holding');
+        this.scene?.setTouchReelHold(false);
+      };
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', () => {
+        btn.classList.remove('holding');
+        this.scene?.setTouchReelHold(false);
+      });
+    }
+    if (net) {
+      net.addEventListener(
+        'pointerdown',
+        (e) => {
+          stop(e);
+          currentScene()?.touchNet();
+        },
+        { passive: false },
+      );
+    }
+  }
+
+  private startFishingPanelLoop(): void {
+    this.stopFishingPanelLoop();
+    const loop = () => {
+      if (this.screen !== 'game' || !this.game) {
+        this.fishRaf = null;
+        return;
+      }
+      this.updateFishingPanel();
+      this.fishRaf = window.requestAnimationFrame(loop);
+    };
+    this.fishRaf = window.requestAnimationFrame(loop);
+  }
+
+  private stopFishingPanelLoop(): void {
+    if (this.fishRaf !== null) {
+      window.cancelAnimationFrame(this.fishRaf);
+      this.fishRaf = null;
+    }
+  }
+
+  private updateFishingPanel(): void {
+    const panel = document.getElementById('fish-panel');
+    const screenEl = document.getElementById('game-screen');
+    if (!panel || !screenEl) return;
+    const active =
+      this.touchMode && this.screen === 'game' && this.sceneReady && !!this.scene && !this.modalKind;
+    const snap = active && this.scene ? this.scene.getSnapshot() : null;
+    const f = snap?.fishing ?? null;
+    const phase = active && f ? f.phase : 'idle';
+    const show = phase === 'waiting' || phase === 'bite' || phase === 'tension';
+    panel.classList.toggle('hidden', !show);
+    screenEl.classList.toggle('fishing-mode', show);
+    if (!show || !f) {
+      if (panel.dataset.phase !== 'idle') {
+        panel.dataset.phase = 'idle';
+        const idleBtn = panel.querySelector<HTMLButtonElement>('[data-fp="btn"]');
+        if (idleBtn) {
+          idleBtn.classList.remove('holding', 'pulse');
+          idleBtn.dataset.action = 'wait';
+          idleBtn.disabled = false;
+        }
+        this.scene?.setTouchReelHold(false);
+      }
+      return;
+    }
+    if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
+    const titleEl = panel.querySelector<HTMLElement>('[data-fp="title"]');
+    const btn = panel.querySelector<HTMLButtonElement>('[data-fp="btn"]');
+    const net = panel.querySelector<HTMLButtonElement>('[data-fp="net"]');
+    const statEl = panel.querySelector<HTMLElement>('[data-fp="stat"]');
+
+    if (phase === 'waiting') {
+      setPanelText(titleEl, '浮标轻晃… 等待咬钩');
+      if (btn) {
+        btn.disabled = true;
+        if (btn.dataset.action !== 'wait') {
+          btn.dataset.action = 'wait';
+          btn.classList.remove('pulse', 'holding');
+        }
+        setPanelText(btn, '等待咬钩…');
+      }
+      net?.classList.add('hidden');
+      return;
+    }
+    if (phase === 'bite') {
+      setPanelText(titleEl, '叮！鱼咬钩了，快点提竿！');
+      if (btn) {
+        btn.disabled = false;
+        if (btn.dataset.action !== 'hook') {
+          btn.dataset.action = 'hook';
+          btn.classList.add('pulse');
+          btn.classList.remove('holding');
+        }
+        setPanelText(btn, '叮！提竿！');
+      }
+      net?.classList.add('hidden');
+      return;
+    }
+
+    // tension
+    setPanelText(titleEl, '收线！按住按钮，把指针稳在绿区');
+    if (btn) {
+      btn.disabled = false;
+      if (btn.dataset.action !== 'reel') {
+        btn.dataset.action = 'reel';
+        btn.classList.remove('pulse');
+      }
+      btn.classList.toggle('holding', f.hold);
+      setPanelText(btn, f.hold ? '收线中… 稳住' : '按住收线');
+    }
+    net?.classList.toggle('hidden', f.progress < 0.65);
+    const zone = panel.querySelector<HTMLElement>('[data-fp="zone"]');
+    const core = panel.querySelector<HTMLElement>('[data-fp="core"]');
+    const marker = panel.querySelector<HTMLElement>('[data-fp="marker"]');
+    const prog = panel.querySelector<HTMLElement>('[data-fp="prog"]');
+    if (zone) {
+      zone.style.left = `${((f.zoneCenter - f.zoneHalf) * 100).toFixed(1)}%`;
+      zone.style.width = `${(f.zoneHalf * 200).toFixed(1)}%`;
+    }
+    if (core) {
+      core.style.left = `${((f.zoneCenter - f.coreHalf) * 100).toFixed(1)}%`;
+      core.style.width = `${(f.coreHalf * 200).toFixed(1)}%`;
+    }
+    if (marker) marker.style.left = `${(f.marker * 100).toFixed(1)}%`;
+    if (prog) prog.style.width = `${(f.progress * 100).toFixed(1)}%`;
+    setPanelText(
+      statEl,
+      `收线进度 ${Math.round(f.progress * 100)}% · 绿区停留 ${Math.round(f.inZoneRatio * 100)}%（≥80% 完美）`,
+    );
+  }
+
   // ================================================================ touch controls
 
   private setupTouchControls(): void {
@@ -2157,4 +2359,8 @@ export class App {
 
 function countBuildingsAll(state: RunState): number {
   return state.buildings.filter((b) => b.hp > 0).length;
+}
+
+function setPanelText(el: HTMLElement | null, text: string): void {
+  if (el && el.textContent !== text) el.textContent = text;
 }

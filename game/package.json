@@ -39,7 +39,7 @@
           ]
         }
       ],
-      "signAndEditExecutable": false,
+      "icon": "build/icon.ico",
       "artifactName": "YunshangIsland-M1-${version}-win-x64.${ext}"
     }
   },

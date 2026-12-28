@@ -6,13 +6,13 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#5cc2ee" />
-    <meta name="description" content="全民空岛：云上岛主 — Q 版像素风冒险建造游戏 M1 灰盒原型" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%235cc2ee'/%3E%3Crect x='3' y='7' width='10' height='4' fill='%23ffffff'/%3E%3Crect x='5' y='5' width='6' height='2' fill='%23ffffff'/%3E%3Crect x='7' y='9' width='2' height='3' fill='%232f6b80'/%3E%3C/svg%3E"
-    />
-    <title>全民空岛：云上岛主 · M1 灰盒原型</title>
+    <meta name="theme-color" content="#16203f" />
+    <meta name="description" content="全民空岛：云上岛主 — 高清像素风冒险建造游戏 M1 原型" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <title>全民空岛：云上岛主 · M1 原型</title>
   </head>
   <body>
     <div id="app">
@@ -37,9 +37,9 @@
           </div>
         </div>
         <div class="title-card">
-          <div class="title-kicker">Q 版像素风 · 冒险建造 · 云海垂钓</div>
+          <div class="title-kicker">高清像素 · 深蓝描金 · 冒险建造 · 云海垂钓</div>
           <h1 class="title-logo">全民空岛<span>：云上岛主</span></h1>
-          <p class="title-sub">M1 灰盒原型 · 第一日：云团垂钓、搭岛与猪人夜袭</p>
+          <p class="title-sub">M1 原型 · 第一日：云团垂钓、搭岛与猪人夜袭</p>
           <div class="title-form">
             <label for="name-input">岛主昵称</label>
             <div class="title-input-row">
@@ -139,7 +139,28 @@
             <div id="canvas-wrap">
               <div id="game-canvas"></div>
               <div id="canvas-hint" class="canvas-hint hidden"></div>
-              <button id="fishing-hold-btn" class="hidden" type="button" tabindex="-1">按住收线</button>
+              <div id="fish-panel" class="fish-panel hidden" data-phase="idle">
+                <div class="fp-head">
+                  <span class="fp-badge">垂钓</span>
+                  <span class="fp-title" data-fp="title">等待咬钩…</span>
+                </div>
+                <div class="fp-tension">
+                  <div class="fp-track" data-fp="track">
+                    <div class="fp-zone" data-fp="zone"></div>
+                    <div class="fp-core" data-fp="core"></div>
+                    <div class="fp-marker" data-fp="marker"></div>
+                  </div>
+                  <div class="fp-progress">
+                    <div class="fp-progress-fill" data-fp="prog"></div>
+                    <span class="fp-progress-tick"></span>
+                  </div>
+                  <div class="fp-stat" data-fp="stat"></div>
+                </div>
+                <div class="fp-actions">
+                  <button type="button" class="fp-btn" data-fp="btn" data-action="wait" disabled>等待咬钩…</button>
+                  <button type="button" class="fp-btn fp-btn-net hidden" data-fp="net">抄网！</button>
+                </div>
+              </div>
               <div id="touch-layer" class="touch-layer hidden" aria-hidden="true"></div>
             </div>
             <div id="build-palette" class="build-palette hidden"></div>

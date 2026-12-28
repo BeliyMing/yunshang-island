@@ -17,7 +17,7 @@ function createWindow() {
     height: 820,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#5cc2ee',
+    backgroundColor: '#16203f',
     title: '全民空岛：云上岛主',
     show: !isSmoke,
     autoHideMenuBar: true,

@@ -161,6 +161,7 @@ async function main() {
     await page.click('[data-act="confirm-draw"]');
     await waitModal('tutorial');
     await retry(async () => (await snap())?.ready === true, { timeout: 15000, label: 'scene ready' });
+    await page.waitForTimeout(260);
     await page.screenshot({ path: path.join(SHOTS, '02-tutorial.png') });
     assert((await page.locator('[data-modal="tutorial"]').textContent()).includes('衣装间'), '操作说明包含衣装间');
     await page.locator('[data-modal="tutorial"] .modal-foot [data-act="close-modal"]').click();
@@ -614,6 +615,89 @@ async function main() {
     const mChip = await mpage.evaluate(() => document.querySelector('#hud-chips [data-equipped-top]')?.getAttribute('data-equipped-top'));
     assert(mChip === 'eq_coat', '移动端 HUD 衣装条与存档一致');
     pass('移动端衣装间：布局不溢出，立绘与衣装条正常');
+
+    // 移动端钓鱼大面板：抛竿 → 咬钩 → 提竿 → 按住收线 → 抄网 → 控件恢复
+    await mpage.keyboard.press('Escape');
+    await retry(async () => (await mpage.evaluate(() => window.__yunshang.getUi().modal)) === null, { label: 'mobile equip closed' });
+    const waitFishPhase = async (phase, label) => {
+      let last = '';
+      for (let i = 0; i < 120; i += 1) {
+        last = await mpage.evaluate(() => window.__yunshang.getSnapshot()?.fishing?.phase ?? '');
+        if (last === phase) return;
+        await mpage.waitForTimeout(50);
+      }
+      throw new Error(`等待钓鱼阶段 ${phase} 超时（当前 ${last}，${label}）`);
+    };
+    const castsBefore = (await mpage.evaluate(() => window.__yunshang.getState())).casts;
+    assert(!(await mpage.locator('#fish-panel').isVisible()), '未抛竿时钓鱼面板隐藏');
+    await mpage.locator('#actionbar [data-act="cast"]').click();
+    await waitFishPhase('waiting', '抛竿后');
+    await retry(async () => mpage.locator('#fish-panel').isVisible(), { label: 'fish panel visible' });
+    const fpPhase = () => mpage.locator('#fish-panel').getAttribute('data-phase');
+    const fpBtn = mpage.locator('#fish-panel [data-fp="btn"]');
+    const fpNet = mpage.locator('#fish-panel [data-fp="net"]');
+    assert((await fpPhase()) === 'waiting', '等待咬钩：面板 data-phase=waiting');
+    assert((await fpBtn.textContent()).includes('等待咬钩') && (await fpBtn.isDisabled()), '等待咬钩：大按钮禁用并提示等待');
+    assert(await mpage.locator('#game-screen').evaluate((el) => el.classList.contains('fishing-mode')), '钓鱼中进入 fishing-mode');
+    assert(!(await mpage.locator('#touch-stick').isVisible()), '钓鱼中隐藏虚拟摇杆');
+    assert(!(await mpage.locator('.touch-buttons').isVisible()), '钓鱼中隐藏战斗按钮');
+
+    await mpage.evaluate(() => window.__yunshang.debug.forceBiteNow());
+    await waitFishPhase('bite', '咬钩');
+    await retry(async () => (await fpBtn.textContent())?.includes('提竿'), { label: 'bite button text' });
+    assert((await fpPhase()) === 'bite' && !(await fpBtn.isDisabled()), '咬钩：面板切换提竿按钮且可点');
+    const fpBox = await fpBtn.boundingBox();
+    assert(!!fpBox && fpBox.height >= 50 && fpBox.width >= 140, `提竿按钮为大热区（${fpBox ? `${Math.round(fpBox.width)}×${Math.round(fpBox.height)}` : '不可见'}）`);
+
+    await fpBtn.dispatchEvent('pointerdown', { pointerId: 51, pointerType: 'touch', bubbles: true, cancelable: true });
+    await waitFishPhase('tension', '提竿后');
+    await retry(async () => (await fpPhase()) === 'tension', { label: 'panel tension' });
+    assert(await mpage.locator('#fish-panel [data-fp="track"]').isVisible(), '收线阶段显示张力轨道');
+    assert(!(await fpNet.isVisible()), '进度不足 65% 时抄网按钮隐藏');
+    await mpage.waitForTimeout(140);
+    await mpage.screenshot({ path: path.join(SHOTS, '15-mobile-fishing.png') });
+
+    const holdBox = await fpBtn.boundingBox();
+    const hcx = holdBox.x + holdBox.width / 2;
+    const hcy = holdBox.y + holdBox.height / 2;
+    const beforeHold = await mpage.evaluate(() => {
+      const f = window.__yunshang.getSnapshot().fishing;
+      return { marker: f.marker, hold: f.hold, phase: f.phase };
+    });
+    await mpage.mouse.move(hcx, hcy);
+    await mpage.mouse.down();
+    await mpage.waitForTimeout(280);
+    const duringHold = await mpage.evaluate(() => {
+      const f = window.__yunshang.getSnapshot().fishing;
+      return { marker: f.marker, hold: f.hold, phase: f.phase, btnHold: document.querySelector('#fish-panel [data-fp="btn"]').classList.contains('holding') };
+    });
+    await mpage.mouse.up();
+    await mpage.waitForTimeout(140);
+    const afterHold = await mpage.evaluate(() => {
+      const f = window.__yunshang.getSnapshot().fishing;
+      return { hold: f.hold, btnHold: document.querySelector('#fish-panel [data-fp="btn"]').classList.contains('holding') };
+    });
+    assert(duringHold.phase === 'tension' && duringHold.hold === true && duringHold.btnHold === true, '按住收线按钮：进入收线状态且按钮高亮');
+    assert(duringHold.marker > beforeHold.marker + 0.05, `按住收线时指针上升（${beforeHold.marker.toFixed(2)} → ${duringHold.marker.toFixed(2)}）`);
+    assert(afterHold.hold === false && afterHold.btnHold === false, '松开收线按钮后退出收线状态');
+    pass('移动端钓鱼：抛竿→等待→咬钩→提竿→按住收线（大按钮热区可操作）');
+
+    await mpage.evaluate(() => window.__yunshang.debug.setTensionProgress(0.7));
+    await retry(async () => fpNet.isVisible(), { label: 'net button visible' });
+    await mpage.waitForTimeout(100);
+    await mpage.screenshot({ path: path.join(SHOTS, '16-mobile-fishing-net.png') });
+    await fpNet.dispatchEvent('pointerdown', { pointerId: 52, pointerType: 'touch', bubbles: true, cancelable: true });
+    await waitFishPhase('idle', '抄网后');
+    await retry(async () => !(await mpage.locator('#fish-panel').isVisible()), { label: 'fish panel hidden' });
+    await mpage.waitForTimeout(160);
+    assert(!(await mpage.locator('#game-screen').evaluate((el) => el.classList.contains('fishing-mode'))), '钓获后退出 fishing-mode');
+    assert(await mpage.locator('#touch-stick').isVisible(), '钓获后虚拟摇杆恢复显示');
+    for (const t of ['attack', 'skill', 'ult', 'dodge']) {
+      assert(await mpage.locator(`[data-touch="${t}"]`).isVisible(), `钓获后触屏按钮 ${t} 恢复显示`);
+    }
+    const castsAfter = (await mpage.evaluate(() => window.__yunshang.getState())).casts;
+    assert(castsAfter === castsBefore + 1, `抄网收鱼计入垂钓次数（${castsBefore} → ${castsAfter}）`);
+    pass('移动端钓鱼：进度 ≥65% 出现「抄网！」按钮，一键收鱼后触屏控件恢复');
 
     await mctx.close();
 

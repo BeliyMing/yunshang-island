@@ -1,7 +1,9 @@
-# 全民空岛：云上岛主 · M1 灰盒原型
+# 全民空岛：云上岛主 · M1 验收版（画风 B：高清像素 + 深蓝描金）
 
-Q 版像素风冒险建造游戏（背景基于小说《全民空岛：我能无限复制》）的 M1 网页验收版。
+Q 版冒险建造游戏（背景基于小说《全民空岛：我能无限复制》）的 M1 网页验收版。
 纯本地离线：TypeScript + Phaser 3 + Vite，所有像素美术由 Canvas 2D 程序化生成，无外部素材、字体或网络请求。
+视觉为「画风 B · 现代高清像素」：2 倍分辨率像素贴图（1280×720 背景、64px 草地瓦片、细化岛心/建筑/英灵/云团/角色）
+配合深蓝描金 UI 主题；应用图标为选定的 Q 版岛主头像（`design/icon-options/icon-option-02`）。
 
 设计方案见上级目录 `docs/全民空岛_云上岛主_游戏方案_v0.3.1.md`。
 
@@ -41,7 +43,9 @@ URL 参数：`?mute=1` 静音启动，`?touch=1` / `?touch=0` 强制开关触屏
 | K / C / T / I / N | 衣装间 / 复印台 / 码头交易 / 背包 / 命盘 |
 | 1 / H / Esc | 喝鱼汤 / 操作说明 / 关闭弹窗或菜单 |
 
-触屏：左侧摇杆移动，右侧 8 个按钮（锁定/切换/互动/弹反/闪避/攻击/技能/大招），钓鱼时按住画面收线。
+触屏：左侧摇杆移动，右侧 8 个按钮（锁定/切换/互动/弹反/闪避/攻击/技能/大招）。
+竖屏手机上摇杆与按钮自动排布在画布下方拇指区，不遮挡游戏画面。钓鱼时画布下方弹出大面板：
+等待咬钩 → 「叮！提竿！」大按钮 → 按住「收线」把指针稳在绿区（放宽绿区/降速/2.2 秒咬钩窗口）→ 进度 ≥65% 出现「抄网！」一键收鱼。
 
 ## 测试（全部无头、静音、无系统弹窗）
 
@@ -49,11 +53,11 @@ URL 参数：`?mute=1` 静音启动，`?touch=1` / `?touch=0` 强制开关触屏
 npm run test       # Vitest 单测：41 项（logic / fishing / save）
 npm run build      # tsc --noEmit + vite build
 npm run preview &  # 启动 127.0.0.1:4173
-npm run test:e2e   # Playwright Core 无头 Edge/Chrome：26 步桌面 + 移动端
+npm run test:e2e   # Playwright Core 无头 Edge/Chrome：28 步（桌面 23 + 移动端 5，含钓鱼大面板）
 ```
 
 E2E 默认使用 `?mute=1`、`--mute-audio`、无头模式，所有游戏弹窗均为自绘 DOM；
-运行时校验 `dialog` 事件为 0、页面错误为 0，并在 `scripts/shots/` 输出 14 张验收截图。
+运行时校验 `dialog` 事件为 0、页面错误为 0，并在 `scripts/shots/` 输出 17 张验收截图。
 
 ## 存档
 
@@ -71,6 +75,8 @@ npm run dist:android     # cap sync + gradlew assembleDebug → release/android/
 - exe：Electron 45 + electron-builder 26 portable 目标；主进程入口 `electron/main.cjs`，
   `YUNSHANG_SMOKE=1` 时以隐藏窗口运行功能冒烟并可通过 `YUNSHANG_SMOKE_OUT` 输出结果文件。
   `electronDist` 指向 `node_modules/electron/dist`（本机通过 npmmirror 镜像下载的 45.8.2 运行时）。
+  可执行文件图标由 `build/icon.ico` 写入（rcedit）；`build/icon.ico`、`build/icon.png`、`public/favicon*` 与 Android mipmap 图标
+  均由 `node scripts/make-icons.mjs [--bg=#46aedf]` 从选定源图一键生成。
 - apk：Capacitor 6（`capacitor.config.json`，appId `com.yunshang.island`，webDir `dist`）+ JDK 17 +
   Android SDK platform 34 / build-tools 34.0.0（位于 `C:\Users\mmhm\.qoder\tmp\842143a8-tools\android-sdk`）。
   `android/local.properties` 指向该 SDK；Gradle wrapper 与 Maven 仓库已切到腾讯/阿里云镜像。
@@ -82,4 +88,4 @@ npm run dist:android     # cap sync + gradlew assembleDebug → release/android/
 
 - 仅 1 岛 8×8、第 1 日验收内容；40×40 主岛、6 辅城、45 建筑、18 英雄、八幕为 M2+ 范围
 - 衣装仅对岛主生效，英雄装备在后续版本开放
-- exe 未设置自定义图标与代码签名（使用 Electron 默认图标）；apk 为调试签名
+- exe 已换用自定义图标但未做代码签名（首次运行可能出现 SmartScreen 提示）；apk 为调试签名
