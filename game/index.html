@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#5cc2ee" />
+    <meta name="description" content="全民空岛：云上岛主 — Q 版像素风冒险建造游戏 M1 灰盒原型" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%235cc2ee'/%3E%3Crect x='3' y='7' width='10' height='4' fill='%23ffffff'/%3E%3Crect x='5' y='5' width='6' height='2' fill='%23ffffff'/%3E%3Crect x='7' y='9' width='2' height='3' fill='%232f6b80'/%3E%3C/svg%3E"
+    />
+    <title>全民空岛：云上岛主 · M1 灰盒原型</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- ================= 标题屏 ================= -->
+      <section id="title-screen" class="screen title-screen">
+        <div class="title-sky" aria-hidden="true">
+          <div class="sky-sun"></div>
+          <div class="sky-cloud sc1"></div>
+          <div class="sky-cloud sc2"></div>
+          <div class="sky-cloud sc3"></div>
+          <div class="sky-cloud sc4"></div>
+          <div class="sky-cloud sc5"></div>
+          <div class="title-island">
+            <div class="ti-flag"></div>
+            <div class="ti-roof"></div>
+            <div class="ti-house">
+              <div class="ti-window"></div>
+              <div class="ti-door"></div>
+            </div>
+            <div class="ti-grass"></div>
+            <div class="ti-rock"></div>
+          </div>
+        </div>
+        <div class="title-card">
+          <div class="title-kicker">Q 版像素风 · 冒险建造 · 云海垂钓</div>
+          <h1 class="title-logo">全民空岛<span>：云上岛主</span></h1>
+          <p class="title-sub">M1 灰盒原型 · 第一日：云团垂钓、搭岛与猪人夜袭</p>
+          <div class="title-form">
+            <label for="name-input">岛主昵称</label>
+            <div class="title-input-row">
+              <input
+                id="name-input"
+                type="text"
+                maxlength="12"
+                placeholder="给自己起个名字（最多 12 字）"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+              />
+              <button id="btn-new-game" class="btn btn-primary btn-lg" data-act="new-game" type="button">
+                开始新游戏
+              </button>
+            </div>
+            <p class="form-hint">
+              白手起家的小岛主，编号随机分配。每位岛主会随机抽到 1 个本命天赋与 1 个岛心特质；昵称也许会影响云海的回应。
+            </p>
+          </div>
+          <div id="title-continues" class="title-continues"></div>
+          <div class="title-notes">
+            <span>本地离线游玩</span>
+            <span>进度存本机浏览器</span>
+            <span>无弹窗 · 无内购</span>
+            <span>M1 验收版 0.1.0</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 抽签屏 ================= -->
+      <section id="draw-screen" class="screen draw-screen hidden">
+        <div class="draw-wrap">
+          <div class="draw-head">
+            <div class="draw-kicker">命运抽签</div>
+            <h2 id="draw-title">云海正在回应你的名字…</h2>
+            <p id="draw-sub" class="draw-sub">
+              每位岛主随机获得 1 个本命天赋与 1 个岛心特质。正式版共有 36 种天赋、8 种岛心特质。
+            </p>
+          </div>
+          <div class="draw-cards">
+            <article id="draw-talent-card" class="draw-card talent-card"></article>
+            <article id="draw-trait-card" class="draw-card trait-card"></article>
+          </div>
+          <div id="draw-identity" class="draw-identity"></div>
+          <div class="draw-actions">
+            <button id="btn-reroll" class="btn" data-act="reroll" type="button">免费重抽（1 次）</button>
+            <button id="btn-back-title" class="btn btn-ghost" data-act="back-title" type="button">返回标题</button>
+            <button id="btn-confirm-draw" class="btn btn-primary btn-lg" data-act="confirm-draw" type="button">
+              接受命运 · 登岛
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 游戏屏 ================= -->
+      <section id="game-screen" class="screen game-screen hidden">
+        <header id="hud">
+          <div class="hud-left">
+            <div class="hud-brand">云上岛主<span>M1</span></div>
+            <div class="hud-day">
+              <span id="hud-day">第 1 日</span>
+              <span id="hud-phase" class="phase-chip">白昼</span>
+              <span id="hud-clock">08:00</span>
+            </div>
+            <div class="phase-bar" title="白昼 60% · 黄昏 10% · 夜晚 30%">
+              <div class="phase-track"></div>
+              <div id="phase-fill"></div>
+              <div class="phase-marker pm-dusk"></div>
+              <div class="phase-marker pm-night"></div>
+            </div>
+          </div>
+          <div class="hud-mid">
+            <div id="hud-objective" class="hud-objective">准备登岛…</div>
+            <div id="hud-chips" class="hud-chips"></div>
+          </div>
+          <div class="hud-right">
+            <div class="hud-coins" title="云币：出售物资、击败猪人获得">
+              <span class="coin-dot">●</span><span id="hud-coins">40</span>
+            </div>
+            <div class="hud-core" title="岛心耐久：被猪人啃到 0 会损失 30% 基础物资">
+              <span class="hud-core-label">岛心</span>
+              <div class="core-bar"><div id="hud-core-fill"></div></div>
+              <span id="hud-core-text">600/600</span>
+            </div>
+            <div id="hud-hp" class="hud-hp"></div>
+            <button class="btn btn-small hud-channel-btn" data-act="toggle-channel" id="btn-channel-mobile" type="button">
+              频道
+            </button>
+            <button class="btn btn-small" data-act="open-menu" type="button">菜单</button>
+          </div>
+        </header>
+        <div id="hud-resources" class="hud-resources"></div>
+
+        <div id="game-body">
+          <main id="stage-wrap">
+            <div id="canvas-wrap">
+              <div id="game-canvas"></div>
+              <div id="canvas-hint" class="canvas-hint hidden"></div>
+              <button id="fishing-hold-btn" class="hidden" type="button" tabindex="-1">按住收线</button>
+              <div id="touch-layer" class="touch-layer hidden" aria-hidden="true"></div>
+            </div>
+            <div id="build-palette" class="build-palette hidden"></div>
+            <div id="actionbar" class="actionbar"></div>
+          </main>
+          <aside id="sidebar" class="sidebar">
+            <div class="sidebar-head">
+              <div class="sidebar-title">
+                <strong>云海频道</strong>
+                <span class="live-dot"></span>
+                <span class="sidebar-sub">世界都在看你钓鱼</span>
+              </div>
+              <button class="btn btn-tiny" data-act="toggle-channel" type="button">收起</button>
+            </div>
+            <div id="channel-list" class="channel-list"></div>
+            <div class="sidebar-tip">云海频道每 15–40 秒刷新一条；你的高光时刻会被即时插播。</div>
+          </aside>
+        </div>
+      </section>
+    </div>
+
+    <div id="modal-root" class="modal-root hidden" aria-hidden="true"></div>
+    <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
+    <div id="boot-fallback" class="boot-fallback">云海加载中…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,60 @@
+{
+  "name": "yunshang-island-m1",
+  "version": "0.1.0",
+  "private": true,
+  "description": "全民空岛：云上岛主 — M1 灰盒原型",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "test": "vitest run",
+    "test:e2e": "node scripts/e2e.mjs",
+    "electron:smoke": "node scripts/electron-smoke.mjs",
+    "dist:win": "npm run build && electron-builder --win portable --x64",
+    "android:sync": "npm run build && cap sync android",
+    "dist:android": "node scripts/android-build.mjs"
+  },
+  "build": {
+    "appId": "com.yunshang.island",
+    "productName": "Yunshang Island",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release/exe"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false,
+      "artifactName": "YunshangIsland-M1-${version}-win-x64.${ext}"
+    }
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.4",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.57.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

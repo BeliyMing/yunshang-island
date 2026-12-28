@@ -1,0 +1,8 @@
+{
+  "appId": "com.yunshang.island",
+  "appName": "云上岛主",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

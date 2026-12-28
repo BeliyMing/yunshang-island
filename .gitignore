@@ -1,0 +1,22 @@
+# dependencies
+game/node_modules/
+
+# build outputs
+game/dist/
+game/release/
+game/android/.gradle/
+game/android/build/
+game/android/app/build/
+game/android/capacitor-cordova-android-plugins/build/
+game/android/gradle-build.log
+game/android/app/src/main/assets/public/
+game/android/app/src/main/assets/capacitor.config.json
+game/android/app/src/main/assets/capacitor.plugins.json
+
+# local machine config
+game/android/local.properties
+
+# misc
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,85 @@
+# 全民空岛：云上岛主 · M1 灰盒原型
+
+Q 版像素风冒险建造游戏（背景基于小说《全民空岛：我能无限复制》）的 M1 网页验收版。
+纯本地离线：TypeScript + Phaser 3 + Vite，所有像素美术由 Canvas 2D 程序化生成，无外部素材、字体或网络请求。
+
+设计方案见上级目录 `docs/全民空岛_云上岛主_游戏方案_v0.3.1.md`。
+
+## M1 范围（第一日验收）
+
+- 1 座 8×8 空岛、1 个昼夜循环（白昼 60% / 黄昏 10% / 夜晚 30%）、岛心耐久 600
+- 抽签：昵称随机编号、1 本命天赋 + 1 岛心特质；输入「江天」必出【无限复制】且不可重抽
+- 云海垂钓：五类云团（白/彩/金/雨/黑）、蓄力—咬钩—张力收线（完美区 / 抄网）
+- 天赋 3 条可玩路径：无限复制（复印台，数量翻倍、品质降 1 档、冷却 90 秒）、先天钓圣（收线更宽、金云保底第 2 竿）、天工开物（首座建筑免费、其余 -15%）
+- 岛心特质：彩云环绕、灵泉
+- 4 种建筑：钓台、厨房、仓库、箭塔（B 建造，1–4 选择，点击空地放置）
+- 英灵吕布：金云保底第 3 竿加入；夜晚猪人夜袭（有吕布 3 只 / 无吕布 2 只）
+- 基础动作：Q 锁定、Shift 弹反、Space/右键闪避取消、R/左键技能、Tab 切换领队
+- 衣装间（K）：上装 / 下装 / 帽饰 / 饰品 4 部位，7 件衣装；换装后纸娃娃立绘、部位槽位图标、HUD 衣装条、岛上岛主外观同步刷新，并改变生命上限（基础 120 + 加成）
+- 码头交易、背包、命盘、操作说明、云海频道（20+ 模板 + 高光事件插播）、自动/手动存档与刷新恢复
+- 首日通关总结 → 第 2 日继续经营
+
+## 运行
+
+```bash
+npm install
+npm run dev        # 开发：http://127.0.0.1:5173/
+npm run build      # 类型检查 + 产物输出到 dist/
+npm run preview    # 预览产物：http://127.0.0.1:4173/
+```
+
+URL 参数：`?mute=1` 静音启动，`?touch=1` / `?touch=0` 强制开关触屏模式。
+
+## 操作
+
+| 键鼠 | 作用 |
+| --- | --- |
+| F / 点击云团 | 抛竿；按住收线 |
+| Space | 咬钩提竿 / 进度 ≥65% 抄网 / 闪避 |
+| Q / R / 右键 / Shift / Tab | 锁定 / 大招 / 技能 / 弹反 / 切换领队 |
+| B + 1–4 + 点击空地 | 建造模式 / 选建筑 / 放置（Esc 或右键取消） |
+| K / C / T / I / N | 衣装间 / 复印台 / 码头交易 / 背包 / 命盘 |
+| 1 / H / Esc | 喝鱼汤 / 操作说明 / 关闭弹窗或菜单 |
+
+触屏：左侧摇杆移动，右侧 8 个按钮（锁定/切换/互动/弹反/闪避/攻击/技能/大招），钓鱼时按住画面收线。
+
+## 测试（全部无头、静音、无系统弹窗）
+
+```bash
+npm run test       # Vitest 单测：41 项（logic / fishing / save）
+npm run build      # tsc --noEmit + vite build
+npm run preview &  # 启动 127.0.0.1:4173
+npm run test:e2e   # Playwright Core 无头 Edge/Chrome：26 步桌面 + 移动端
+```
+
+E2E 默认使用 `?mute=1`、`--mute-audio`、无头模式，所有游戏弹窗均为自绘 DOM；
+运行时校验 `dialog` 事件为 0、页面错误为 0，并在 `scripts/shots/` 输出 14 张验收截图。
+
+## 存档
+
+localStorage 键：`yunshang_m1_save_v1`（正式存档）、`yunshang_m1_draft_v1`（抽签草稿）、
+`yunshang_m1_name_v1`（昵称）、`yunshang_m1_muted_v1`（静音偏好）。旧档缺字段会自动补齐默认衣装与装备。
+
+## 打包（exe / apk）
+
+```bash
+npm run electron:smoke   # Electron 无头冒烟（隐藏窗口 + 静音）：江天→无限复制→进入游戏
+npm run dist:win         # 产出 release/exe/YunshangIsland-M1-0.1.0-win-x64.exe（便携版，免安装）
+npm run dist:android     # cap sync + gradlew assembleDebug → release/android/YunshangIsland-M1-0.1.0-debug.apk
+```
+
+- exe：Electron 45 + electron-builder 26 portable 目标；主进程入口 `electron/main.cjs`，
+  `YUNSHANG_SMOKE=1` 时以隐藏窗口运行功能冒烟并可通过 `YUNSHANG_SMOKE_OUT` 输出结果文件。
+  `electronDist` 指向 `node_modules/electron/dist`（本机通过 npmmirror 镜像下载的 45.8.2 运行时）。
+- apk：Capacitor 6（`capacitor.config.json`，appId `com.yunshang.island`，webDir `dist`）+ JDK 17 +
+  Android SDK platform 34 / build-tools 34.0.0（位于 `C:\Users\mmhm\.qoder\tmp\842143a8-tools\android-sdk`）。
+  `android/local.properties` 指向该 SDK；Gradle wrapper 与 Maven 仓库已切到腾讯/阿里云镜像。
+  当前为 debug 签名（Android Debug 证书），可直接侧载试玩；正式上架需另配 release keystore。
+- iOS：Windows 无法构建，待有 macOS/Xcode 环境或通过后续 CI 方案处理。
+- GitHub Pages：M1 验收通过前不上传、不部署。
+
+## 已知边界（M1）
+
+- 仅 1 岛 8×8、第 1 日验收内容；40×40 主岛、6 辅城、45 建筑、18 英雄、八幕为 M2+ 范围
+- 衣装仅对岛主生效，英雄装备在后续版本开放
+- exe 未设置自定义图标与代码签名（使用 Electron 默认图标）；apk 为调试签名
