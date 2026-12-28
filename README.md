@@ -4,7 +4,8 @@
 纯本地离线：TypeScript + Phaser 3 + Vite，所有像素美术由 Canvas 2D 程序化生成，无外部素材与网络请求；
 应用图标采用选定的 Q 版岛主头像（`game/design/icon-options/icon-option-02`），由 `game/scripts/make-icons.mjs` 统一生成 Web / Electron / Android 全尺寸图标。
 
-- 在线试玩（GitHub Pages）：https://beliyming.github.io/yunshang-island/
+- 在线试玩（GitHub Pages，直接运行完整游戏包，不做网页简化）：https://beliyming.github.io/yunshang-island/
+  线上部署的是 `game/dist` 完整构建，与 exe / apk 打包的是同一份产物（exe 打包 `dist/**/*`、apk 的 `webDir` 为 `dist`），功能完全一致。
 - 详细设计方案：[docs/全民空岛_云上岛主_游戏方案_v0.3.1.md](docs/全民空岛_云上岛主_游戏方案_v0.3.1.md)
 - 游戏源码与运行/测试/打包说明：[game/README.md](game/README.md)
 

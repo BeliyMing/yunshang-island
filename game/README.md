@@ -82,7 +82,8 @@ npm run dist:android     # cap sync + gradlew assembleDebug → release/android/
   `android/local.properties` 指向该 SDK；Gradle wrapper 与 Maven 仓库已切到腾讯/阿里云镜像。
   当前为 debug 签名（Android Debug 证书），可直接侧载试玩；正式上架需另配 release keystore。
 - iOS：Windows 无法构建，待有 macOS/Xcode 环境或通过后续 CI 方案处理。
-- GitHub Pages：M1 验收通过前不上传、不部署。
+- GitHub Pages：push main 自动跑单测 + `npm run build` 并部署 `game/dist`。线上在线试玩即完整游戏包，
+  与 exe（`files: dist/**/*`）和 apk（Capacitor `webDir: dist`）打包的是同一份 `dist` 构建产物，功能完全一致，不做网页简化/裁剪。
 
 ## 已知边界（M1）
 
