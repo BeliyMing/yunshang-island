@@ -1,9 +1,11 @@
-# 全民空岛：云上岛主 · M1 验收版（画风 B：高清像素 + 深蓝描金）
+# 全民空岛：云上岛主 · M1 验收版（画风 C：糖果花园 · 黏土手办 3D）
 
 Q 版冒险建造游戏（背景基于小说《全民空岛：我能无限复制》）的 M1 网页验收版。
-纯本地离线：TypeScript + Phaser 3 + Vite，所有像素美术由 Canvas 2D 程序化生成，无外部素材、字体或网络请求。
-视觉为「画风 B · 现代高清像素」：2 倍分辨率像素贴图（1280×720 背景、64px 草地瓦片、细化岛心/建筑/英灵/云团/角色）
-配合深蓝描金 UI 主题；应用图标为选定的 Q 版岛主头像（`design/icon-options/icon-option-02`）。
+纯本地离线：TypeScript + Phaser 3 + Vite，无外部字体或网络请求。
+默认画风为「方案 C · 糖果花园 · 春日花海」黏土手办 3D：`public/clay/` 存放 12 张黏土原图，
+运行时由 `src/game/clay.ts` 自动抠除洋红/浅粉背景、裁切缩放并生成背景 / 地面 / 岛崖 / 岛心 / 建筑 / 岛主 / 吕布 / 猪人 / 云团纹理，
+黄昏与夜晚由同一套背景调色生成；`?style=s1|s2|s3` 仍保留旧的像素候选预览（`style-theme.ts` / `style-art.ts`）。
+应用图标为选定的 Q 版岛主头像（`design/icon-options/icon-option-02`）。
 
 设计方案见上级目录 `docs/全民空岛_云上岛主_游戏方案_v0.3.1.md`。
 
@@ -15,6 +17,7 @@ Q 版冒险建造游戏（背景基于小说《全民空岛：我能无限复制
 - 天赋 3 条可玩路径：无限复制（复印台，数量翻倍、品质降 1 档、冷却 90 秒）、先天钓圣（收线更宽、金云保底第 2 竿）、天工开物（首座建筑免费、其余 -15%）
 - 岛心特质：彩云环绕、灵泉
 - 4 种建筑：钓台、厨房、仓库、箭塔（B 建造，1–4 选择，点击空地放置）
+- 移动建筑（M 移动模式）：点击已建好的建筑，再点岛上空地搬家（不消耗材料，不可压岛心 / 其他建筑 / 越界；右键回退，Esc 取消）
 - 英灵吕布：金云保底第 3 竿加入；夜晚猪人夜袭（有吕布 3 只 / 无吕布 2 只）
 - 基础动作：Q 锁定、Shift 弹反、Space/右键闪避取消、R/左键技能、Tab 切换领队
 - 衣装间（K）：上装 / 下装 / 帽饰 / 饰品 4 部位，7 件衣装；换装后纸娃娃立绘、部位槽位图标、HUD 衣装条、岛上岛主外观同步刷新，并改变生命上限（基础 120 + 加成）
@@ -40,6 +43,7 @@ URL 参数：`?mute=1` 静音启动，`?touch=1` / `?touch=0` 强制开关触屏
 | Space | 咬钩提竿 / 进度 ≥65% 抄网 / 闪避 |
 | Q / R / 右键 / Shift / Tab | 锁定 / 大招 / 技能 / 弹反 / 切换领队 |
 | B + 1–4 + 点击空地 | 建造模式 / 选建筑 / 放置（Esc 或右键取消） |
+| M + 点建筑 + 点空地 | 移动模式 / 选中建筑 / 搬家（Esc 或右键取消） |
 | K / C / T / I / N | 衣装间 / 复印台 / 码头交易 / 背包 / 命盘 |
 | 1 / H / Esc | 喝鱼汤 / 操作说明 / 关闭弹窗或菜单 |
 
@@ -50,14 +54,14 @@ URL 参数：`?mute=1` 静音启动，`?touch=1` / `?touch=0` 强制开关触屏
 ## 测试（全部无头、静音、无系统弹窗）
 
 ```bash
-npm run test       # Vitest 单测：41 项（logic / fishing / save）
+npm run test       # Vitest 单测：45 项（logic / fishing / save）
 npm run build      # tsc --noEmit + vite build
 npm run preview &  # 启动 127.0.0.1:4173
-npm run test:e2e   # Playwright Core 无头 Edge/Chrome：28 步（桌面 23 + 移动端 5，含钓鱼大面板）
+npm run test:e2e   # Playwright Core 无头 Edge/Chrome：29 步（桌面 24 + 移动端 5，含钓鱼大面板与建筑移动）
 ```
 
 E2E 默认使用 `?mute=1`、`--mute-audio`、无头模式，所有游戏弹窗均为自绘 DOM；
-运行时校验 `dialog` 事件为 0、页面错误为 0，并在 `scripts/shots/` 输出 17 张验收截图。
+运行时校验 `dialog` 事件为 0、页面错误为 0，并在 `scripts/shots/` 输出 18 张验收截图。
 
 ## 存档
 
@@ -68,8 +72,8 @@ localStorage 键：`yunshang_m1_save_v1`（正式存档）、`yunshang_m1_draft_
 
 ```bash
 npm run electron:smoke   # Electron 无头冒烟（隐藏窗口 + 静音）：江天→无限复制→进入游戏
-npm run dist:win         # 产出 release/exe/YunshangIsland-M1-0.1.0-win-x64.exe（便携版，免安装）
-npm run dist:android     # cap sync + gradlew assembleDebug → release/android/YunshangIsland-M1-0.1.0-debug.apk
+npm run dist:win         # 产出 release/exe/YunshangIsland-M1-0.2.0-win-x64.exe（便携版，免安装）
+npm run dist:android     # cap sync + gradlew assembleDebug → release/android/YunshangIsland-M1-0.2.0-debug.apk
 ```
 
 - exe：Electron 45 + electron-builder 26 portable 目标；主进程入口 `electron/main.cjs`，

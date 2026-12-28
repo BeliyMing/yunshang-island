@@ -17,6 +17,7 @@ import {
 import {
   addItem,
   buildCostFor,
+  canMoveBuilding,
   canPlaceBuilding,
   consumeItems,
   copyCooldownLeft,
@@ -33,6 +34,7 @@ import {
   getWaveSpec,
   hasBuilding,
   listStacks,
+  moveBuilding,
   normalizeEquipment,
   parseStackKey,
   placeBuilding,
@@ -308,6 +310,77 @@ describe('建造', () => {
     const res = placeBuilding(poor, 'dock', 0, 0);
     expect(res.ok).toBe(false);
     expect(res.ok ? '' : res.reason).toContain('材料不足');
+  });
+});
+
+describe('移动建筑', () => {
+  function moveTestState(): RunState {
+    const state = makeTalentState('angler');
+    addItem(state.inventory, 'wood', 200, 1, false);
+    addItem(state.inventory, 'stone', 200, 1, false);
+    placeBuilding(state, 'dock', 0, 0);
+    placeBuilding(state, 'kitchen', 5, 0);
+    return state;
+  }
+
+  it('移动到空地成功且不消耗材料', () => {
+    const state = moveTestState();
+    const dock = state.buildings.find((b) => b.type === 'dock')!;
+    const wood = countItem(state.inventory, 'wood');
+    const stone = countItem(state.inventory, 'stone');
+    expect(canMoveBuilding(state, dock.id, 1, 6)).toBe(true);
+    const res = moveBuilding(state, dock.id, 1, 6);
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.unchanged).toBe(false);
+    expect(dock.col).toBe(1);
+    expect(dock.row).toBe(6);
+    expect(countItem(state.inventory, 'wood')).toBe(wood);
+    expect(countItem(state.inventory, 'stone')).toBe(stone);
+    expect(state.buildCount).toBe(2);
+  });
+
+  it('原地重放返回 unchanged 且位置不变', () => {
+    const state = moveTestState();
+    const dock = state.buildings.find((b) => b.type === 'dock')!;
+    const res = moveBuilding(state, dock.id, 0, 0);
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.unchanged).toBe(true);
+    expect(dock.col).toBe(0);
+    expect(dock.row).toBe(0);
+  });
+
+  it('越界、压岛心、压其他建筑被拒绝', () => {
+    const state = moveTestState();
+    const dock = state.buildings.find((b) => b.type === 'dock')!;
+    const kitchen = state.buildings.find((b) => b.type === 'kitchen')!;
+    expect(canMoveBuilding(state, dock.id, 8, 0)).toBe(false);
+    expect(canMoveBuilding(state, dock.id, -1, 0)).toBe(false);
+    expect(canMoveBuilding(state, dock.id, 2, 2)).toBe(false);
+    expect(canMoveBuilding(state, dock.id, 5, 0)).toBe(false);
+    expect(canMoveBuilding(state, kitchen.id, 5, 1)).toBe(true); // 2x2 贴岛心外沿
+    expect(canMoveBuilding(state, kitchen.id, 3, 1)).toBe(false); // 2x2 压岛心
+    expect(canMoveBuilding(state, kitchen.id, 7, 0)).toBe(false); // 2x2 越界
+    const bad = moveBuilding(state, dock.id, 5, 0);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.reason).toContain('放不下');
+    expect(dock.col).toBe(0);
+    expect(dock.row).toBe(0);
+  });
+
+  it('忽略自身原占格，不存在或已摧毁的建筑报错', () => {
+    const state = moveTestState();
+    const kitchen = state.buildings.find((b) => b.type === 'kitchen')!;
+    // 2x2 从 (5,0) 挪到 (6,0)，与自身原区域重叠也应允许
+    const res = moveBuilding(state, kitchen.id, 6, 0);
+    expect(res.ok).toBe(true);
+    expect(kitchen.col).toBe(6);
+    expect(kitchen.row).toBe(0);
+    const missing = moveBuilding(state, 9999, 0, 0);
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.reason).toContain('没有找到');
+    kitchen.hp = 0;
+    expect(canMoveBuilding(state, kitchen.id, 0, 4)).toBe(false);
+    expect(moveBuilding(state, kitchen.id, 0, 4).ok).toBe(false);
   });
 });
 

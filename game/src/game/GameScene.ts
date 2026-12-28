@@ -26,6 +26,7 @@ import {
   buildingRectPx,
   buildCostFor,
   canAfford,
+  canMoveBuilding,
   canPlaceBuilding,
   clampToIsland,
   consumeItems,
@@ -35,6 +36,7 @@ import {
   equipHpBonus,
   getPhase,
   islandCellAt,
+  moveBuilding,
   placeBuilding,
   startNextDay,
   type Rect,
@@ -48,6 +50,8 @@ import {
   zoneCenterAt,
 } from './fishing';
 import { mulberry32, rngFrom, type Rng } from './rng';
+import { preloadClay, useClayTheme } from './clay';
+import { activeTheme } from './style-theme';
 import { createAllTextures, createPlayerOutfitTexture } from './textures';
 import type {
   BuildingInstance,
@@ -270,6 +274,8 @@ export class GameScene extends Phaser.Scene {
   private touchUi = false;
 
   private buildSelection: BuildingType | null = null;
+  private moveMode = false;
+  private moveBuildingId: number | null = null;
 
   private fishing: FishingState = {
     phase: 'idle',
@@ -299,6 +305,10 @@ export class GameScene extends Phaser.Scene {
     if (!api) throw new Error('GameScene requires a GameApi');
     this.api = api;
     this.state = data?.state ?? api.getState();
+  }
+
+  preload(): void {
+    if (useClayTheme()) preloadClay(this);
   }
 
   create(): void {
@@ -390,33 +400,119 @@ export class GameScene extends Phaser.Scene {
   private createIsland(): void {
     this.add.image(320, 318, 'island-under').setOrigin(0.5, 0).setScale(0.5).setDepth(-40);
 
-    for (let row = 0; row < ISLAND.rows; row += 1) {
-      for (let col = 0; col < ISLAND.cols; col += 1) {
-        const variant = (col * 5 + row * 3 + ((col * row) % 4)) % 4;
-        this.add
-          .image(ISLAND.x + col * ISLAND.tile + 16, ISLAND.y + row * ISLAND.tile + 16, `grass-${variant}`)
-          .setScale(0.5)
-          .setDepth(0);
+    if (useClayTheme()) {
+      this.add
+        .image(ISLAND.x + (ISLAND.cols * ISLAND.tile) / 2, ISLAND.y + (ISLAND.rows * ISLAND.tile) / 2, 'ground')
+        .setScale(0.5)
+        .setDepth(0);
+    } else {
+      for (let row = 0; row < ISLAND.rows; row += 1) {
+        for (let col = 0; col < ISLAND.cols; col += 1) {
+          const variant = (col * 5 + row * 3 + ((col * row) % 4)) % 4;
+          this.add
+            .image(ISLAND.x + col * ISLAND.tile + 16, ISLAND.y + row * ISLAND.tile + 16, `grass-${variant}`)
+            .setScale(0.5)
+            .setDepth(0);
+        }
       }
     }
 
     const rim = this.add.graphics().setDepth(5);
-    // 草皮边缘与浮岛土沿
-    rim.fillStyle(0x9adb69, 0.9);
-    rim.fillRect(ISLAND_BOUNDS.left, ISLAND_BOUNDS.top, ISLAND_BOUNDS.right - ISLAND_BOUNDS.left, 3);
-    rim.fillStyle(0x4f7d3c, 0.95);
-    rim.fillRect(ISLAND_BOUNDS.left, ISLAND_BOUNDS.bottom - 4, ISLAND_BOUNDS.right - ISLAND_BOUNDS.left, 6);
-    rim.fillStyle(0x6b4a3b, 0.95);
-    rim.fillRect(ISLAND_BOUNDS.left + 4, ISLAND_BOUNDS.bottom + 2, ISLAND_BOUNDS.right - ISLAND_BOUNDS.left - 8, 5);
-    rim.fillStyle(0x3f2f2c, 0.75);
-    rim.fillRect(ISLAND_BOUNDS.left, ISLAND_BOUNDS.top, 3, 256);
-    rim.fillRect(ISLAND_BOUNDS.right - 3, ISLAND_BOUNDS.top, 3, 256);
-    // 草边垂丝
-    for (let x = ISLAND_BOUNDS.left + 10; x < ISLAND_BOUNDS.right - 6; x += 22) {
-      rim.fillStyle(0x5c9446, 0.9);
-      rim.fillRect(x, ISLAND_BOUNDS.bottom - 2, 9, 3);
-      rim.fillStyle(0x3f6f36, 0.9);
-      rim.fillRect(x + 5, ISLAND_BOUNDS.bottom + 1, 2, 4);
+    this.drawIslandRim(rim);
+  }
+
+  private drawIslandRim(rim: Phaser.GameObjects.Graphics): void {
+    const L = ISLAND_BOUNDS.left;
+    const R = ISLAND_BOUNDS.right;
+    const T = ISLAND_BOUNDS.top;
+    const B = ISLAND_BOUNDS.bottom;
+    const W = R - L;
+    const H = B - T;
+    if (useClayTheme()) {
+      // 黏土画风：圆润草唇 + 扇贝边
+      rim.fillStyle(0xb8ef86, 0.9);
+      rim.fillRect(L + 3, T, W - 6, 2);
+      rim.fillStyle(0x7fd25a, 0.95);
+      rim.fillRect(L, T + 2, W, 2);
+      rim.fillStyle(0x63b649, 0.9);
+      rim.fillRect(L, T + 2, 3, H - 8);
+      rim.fillRect(R - 3, T + 2, 3, H - 8);
+      rim.fillStyle(0x57a842, 1);
+      rim.fillRoundedRect(L - 3, B - 9, W + 6, 13, 6);
+      rim.fillStyle(0x7ccf58, 1);
+      rim.fillRoundedRect(L - 2, B - 9, W + 4, 6, 3);
+      rim.fillStyle(0xa5e67c, 0.85);
+      rim.fillRect(L + 10, B - 9, W - 20, 2);
+      for (let x = L + 10; x <= R - 10; x += 22) {
+        rim.fillStyle(0x57a842, 1);
+        rim.fillCircle(x, B + 2, 4);
+        rim.fillStyle(0x79cd57, 1);
+        rim.fillCircle(x - 1, B + 1, 2);
+      }
+      return;
+    }
+    const th = activeTheme();
+    if (!th) {
+      // 默认外观：草皮边缘与浮岛土沿
+      rim.fillStyle(0x9adb69, 0.9);
+      rim.fillRect(L, T, W, 3);
+      rim.fillStyle(0x4f7d3c, 0.95);
+      rim.fillRect(L, B - 4, W, 6);
+      rim.fillStyle(0x6b4a3b, 0.95);
+      rim.fillRect(L + 4, B + 2, W - 8, 5);
+      rim.fillStyle(0x3f2f2c, 0.75);
+      rim.fillRect(L, T, 3, 256);
+      rim.fillRect(R - 3, T, 3, 256);
+      for (let x = L + 10; x < R - 6; x += 22) {
+        rim.fillStyle(0x5c9446, 0.9);
+        rim.fillRect(x, B - 2, 9, 3);
+        rim.fillStyle(0x3f6f36, 0.9);
+        rim.fillRect(x + 5, B + 1, 2, 4);
+      }
+      return;
+    }
+    const c = th.rim;
+    const col = (hex: string) => Phaser.Display.Color.HexStringToColor(hex).color;
+    if (c.outline) {
+      rim.fillStyle(col(c.outline), 0.92);
+      rim.fillRect(L - 2, T - 2, W + 4, 2);
+      rim.fillRect(L - 2, T, 2, H + 3);
+      rim.fillRect(R, T, 2, H + 3);
+      rim.fillRect(L - 2, B + 5, W + 4, 2);
+    }
+    // 顶部草沿高光
+    rim.fillStyle(col(c.topHi), 1);
+    rim.fillRect(L, T, W, 1);
+    rim.fillStyle(col(c.topLip), 1);
+    rim.fillRect(L, T + 1, W, 2);
+    // 底部：草垂沿 + 土壤分层
+    rim.fillStyle(col(c.grassHang), 1);
+    rim.fillRect(L, B - 4, W, 4);
+    rim.fillStyle(col(c.sideDark), 0.55);
+    rim.fillRect(L, B - 1, W, 1);
+    rim.fillStyle(col(c.soilHi), 1);
+    rim.fillRect(L + 2, B, W - 4, 1);
+    rim.fillStyle(col(c.soil), 1);
+    rim.fillRect(L + 2, B + 1, W - 4, 3);
+    rim.fillStyle(col(c.soilLo), 1);
+    rim.fillRect(L + 2, B + 4, W - 4, 1);
+    rim.fillStyle(col(c.rock), 1);
+    rim.fillRect(L + 4, B + 5, W - 8, 1);
+    // 左右侧面
+    rim.fillStyle(col(c.sideLight), 0.95);
+    rim.fillRect(L, T + 3, 2, H - 7);
+    rim.fillStyle(col(c.sideDark), 0.95);
+    rim.fillRect(R - 2, T + 3, 2, H - 7);
+    // 草垂丝与土壤小石
+    for (let x = L + 12; x < R - 8; x += 26) {
+      rim.fillStyle(col(c.grassHang), 1);
+      rim.fillRect(x, B, 10, 2);
+      rim.fillStyle(col(c.sideDark), 0.85);
+      rim.fillRect(x + 6, B + 2, 2, 3);
+    }
+    for (let x = L + 22; x < R - 14; x += 44) {
+      rim.fillStyle(col(c.rock), 0.9);
+      rim.fillRect(x, B + 2, 4, 2);
     }
   }
 
@@ -878,6 +974,16 @@ export class GameScene extends Phaser.Scene {
     const right = pointer.rightButtonDown();
 
     if (right) {
+      if (this.moveMode) {
+        if (this.moveBuildingId !== null) {
+          this.moveBuildingId = null;
+          sfx.play('click');
+          this.api.onMoveModeChanged?.(true, null);
+        } else {
+          this.cancelMoveMode();
+        }
+        return;
+      }
       if (this.buildSelection) {
         this.cancelBuildMode();
         return;
@@ -885,6 +991,11 @@ export class GameScene extends Phaser.Scene {
       if (this.waveInProgress || this.enemies.some((e) => e.state !== 'dead')) {
         this.onSkillInput();
       }
+      return;
+    }
+
+    if (this.moveMode) {
+      this.onMoveClick(pointer.worldX, pointer.worldY);
       return;
     }
 
@@ -1246,6 +1357,7 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- build mode
 
   setBuildType(type: BuildingType | null): void {
+    if (type && this.moveMode) this.setMoveMode(false);
     this.buildSelection = type;
     if (!type) {
       this.ghostSprite.setVisible(false);
@@ -1256,6 +1368,146 @@ export class GameScene extends Phaser.Scene {
 
   cancelBuildMode(): void {
     this.setBuildType(null);
+  }
+
+  setMoveMode(enabled: boolean): void {
+    if (enabled) {
+      if (!this.state.buildings.some((b) => b.hp > 0)) {
+        this.api.toast('岛上还没有可移动的建筑，先建造一座吧', 'info');
+        return;
+      }
+      if (this.buildSelection !== null) this.setBuildType(null);
+      this.moveMode = true;
+      this.moveBuildingId = null;
+      sfx.play('click');
+    } else {
+      if (!this.moveMode && this.moveBuildingId === null) return;
+      this.moveMode = false;
+      this.moveBuildingId = null;
+      this.ghostSprite.setVisible(false);
+      this.ghostGfx.clear();
+    }
+    this.api.onMoveModeChanged?.(this.moveMode, this.moveBuildingId);
+  }
+
+  cancelMoveMode(): void {
+    this.setMoveMode(false);
+  }
+
+  private findBuildingAt(x: number, y: number): BuildingInstance | null {
+    let best: BuildingInstance | null = null;
+    let bestBottom = -Infinity;
+    for (const b of this.state.buildings) {
+      if (b.hp <= 0) continue;
+      const rect = buildingRectPx(b);
+      // 建筑贴图向上超出格子，命中区扩展 20px
+      if (x >= rect.x - 2 && x <= rect.x + rect.w + 2 && y >= rect.y - 20 && y <= rect.y + rect.h) {
+        const bottom = rect.y + rect.h;
+        if (bottom > bestBottom) {
+          bestBottom = bottom;
+          best = b;
+        }
+      }
+    }
+    return best;
+  }
+
+  private getMoveGhostInfo(): (GhostInfo & { type: BuildingType }) | null {
+    if (!this.moveMode || this.moveBuildingId === null) return null;
+    if (!this.pointerInWorld) return null;
+    const b = this.state.buildings.find((x) => x.id === this.moveBuildingId && x.hp > 0);
+    if (!b) return null;
+    if (
+      this.pointerX < ISLAND_BOUNDS.left ||
+      this.pointerX >= ISLAND_BOUNDS.right ||
+      this.pointerY < ISLAND_BOUNDS.top ||
+      this.pointerY >= ISLAND_BOUNDS.bottom
+    ) {
+      return null;
+    }
+    const cell = islandCellAt(this.pointerX, this.pointerY);
+    if (!cell) return null;
+    const size = BUILDINGS[b.type].size;
+    const col = Math.max(0, Math.min(ISLAND.cols - size, cell.col));
+    const row = Math.max(0, Math.min(ISLAND.rows - size, cell.row));
+    const rect: Rect = {
+      x: ISLAND.x + col * ISLAND.tile,
+      y: ISLAND.y + row * ISLAND.tile,
+      w: size * ISLAND.tile,
+      h: size * ISLAND.tile,
+      cx: ISLAND.x + col * ISLAND.tile + (size * ISLAND.tile) / 2,
+      cy: ISLAND.y + row * ISLAND.tile + (size * ISLAND.tile) / 2,
+    };
+    return { col, row, rect, valid: canMoveBuilding(this.state, b.id, col, row), type: b.type };
+  }
+
+  private onMoveClick(x: number, y: number): void {
+    if (this.moveBuildingId === null) {
+      const target = this.findBuildingAt(x, y);
+      if (!target) {
+        this.api.toast('点击要移动的建筑', 'info');
+        return;
+      }
+      this.moveBuildingId = target.id;
+      sfx.play('click');
+      this.api.onMoveModeChanged?.(true, this.moveBuildingId);
+      return;
+    }
+    const b = this.state.buildings.find((v) => v.id === this.moveBuildingId && v.hp > 0);
+    if (!b) {
+      this.cancelMoveMode();
+      return;
+    }
+    const rect = buildingRectPx(b);
+    if (x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h) {
+      this.moveBuildingId = null;
+      sfx.play('click');
+      this.api.onMoveModeChanged?.(true, null);
+      return;
+    }
+    if (
+      x < ISLAND_BOUNDS.left ||
+      x >= ISLAND_BOUNDS.right ||
+      y < ISLAND_BOUNDS.top ||
+      y >= ISLAND_BOUNDS.bottom
+    ) {
+      sfx.play('miss');
+      this.api.toast('请把建筑放在岛上的空地里', 'warn');
+      return;
+    }
+    const cell = islandCellAt(x, y);
+    if (!cell) {
+      sfx.play('miss');
+      this.api.toast('请把建筑放在岛上的空地里', 'warn');
+      return;
+    }
+    const size = BUILDINGS[b.type].size;
+    const col = Math.max(0, Math.min(ISLAND.cols - size, cell.col));
+    const row = Math.max(0, Math.min(ISLAND.rows - size, cell.row));
+    const result = moveBuilding(this.state, b.id, col, row);
+    if (!result.ok) {
+      sfx.play('miss');
+      this.api.toast(result.reason, 'warn');
+      return;
+    }
+    const def = BUILDINGS[b.type];
+    if (result.unchanged) {
+      this.api.toast('位置没有变化', 'info');
+    } else {
+      const nr = buildingRectPx(result.building);
+      this.syncBuildingViews();
+      this.burst(nr.cx, nr.cy, 0xffe6a8, 12, 100);
+      this.floatText(nr.cx, nr.y + 6, `${def.name} 已搬家`, '#ffe6a8', 13);
+      sfx.play('build');
+      this.api.toast(`${def.name}已移动到新位置`, 'good');
+      this.api.requestSave(true);
+    }
+    this.moveMode = false;
+    this.moveBuildingId = null;
+    this.ghostSprite.setVisible(false);
+    this.ghostGfx.clear();
+    this.api.onMoveModeChanged?.(false, null);
+    this.api.notifyState();
   }
 
   private getGhostInfo(): GhostInfo | null {
@@ -1403,8 +1655,42 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onPointerMoveGhost(): void {
-    const ghost = this.getGhostInfo();
     this.ghostGfx.clear();
+    if (this.moveMode) {
+      for (const [id, view] of this.buildingViews.entries()) {
+        view.img.setAlpha(id === this.moveBuildingId ? 0.35 : 1);
+      }
+      const moveGhost = this.getMoveGhostInfo();
+      if (!moveGhost) {
+        this.ghostSprite.setVisible(false);
+        if (this.moveBuildingId === null && this.pointerInWorld) {
+          const hover = this.findBuildingAt(this.pointerX, this.pointerY);
+          if (hover) {
+            const hr = buildingRectPx(hover);
+            this.ghostGfx.lineStyle(2, 0xffe36e, 0.95);
+            this.ghostGfx.strokeRect(hr.x, hr.y, hr.w, hr.h);
+          }
+        }
+        return;
+      }
+      const def = BUILDINGS[moveGhost.type];
+      const color = moveGhost.valid ? 0x6fe08a : 0xff6b6b;
+      this.ghostGfx.fillStyle(color, 0.24);
+      this.ghostGfx.fillRect(moveGhost.rect.x, moveGhost.rect.y, moveGhost.rect.w, moveGhost.rect.h);
+      this.ghostGfx.lineStyle(2, color, 0.95);
+      this.ghostGfx.strokeRect(moveGhost.rect.x + 1, moveGhost.rect.y + 1, moveGhost.rect.w - 2, moveGhost.rect.h - 2);
+      this.ghostSprite
+        .setVisible(true)
+        .setTexture(`bld-${def.id}`)
+        .setPosition(moveGhost.rect.cx, moveGhost.rect.y + moveGhost.rect.h + (def.size === 1 ? 4 : 6))
+        .setTint(moveGhost.valid ? 0xa8ffb0 : 0xff8f8f)
+        .setAlpha(0.8);
+      return;
+    }
+    for (const view of this.buildingViews.values()) {
+      if (view.img.alpha !== 1) view.img.setAlpha(1);
+    }
+    const ghost = this.getGhostInfo();
     if (!this.buildSelection || !ghost) {
       this.ghostSprite.setVisible(false);
       return;
@@ -2669,7 +2955,14 @@ export class GameScene extends Phaser.Scene {
       }
     }
     for (const b of this.state.buildings) {
-      if (b.hp > 0 && !this.buildingViews.has(b.id)) this.addBuildingView(b);
+      if (b.hp <= 0) continue;
+      if (!this.buildingViews.has(b.id)) this.addBuildingView(b);
+      const view = this.buildingViews.get(b.id);
+      if (!view) continue;
+      const rect = buildingRectPx(b);
+      const extra = BUILDINGS[b.type].size === 1 ? 4 : 6;
+      view.img.setPosition(rect.cx, rect.y + rect.h + extra).setDepth(100 + rect.y + rect.h);
+      view.shadow.setPosition(rect.cx, rect.y + rect.h - 2);
     }
   }
 
@@ -3265,6 +3558,7 @@ export class GameScene extends Phaser.Scene {
     }));
     const core = coreRectPx();
     const ghost = this.getGhostInfo();
+    const moveGhost = this.getMoveGhostInfo();
     return {
       ready: true,
       phase: getPhase(this.state.time),
@@ -3281,9 +3575,11 @@ export class GameScene extends Phaser.Scene {
       buildMode: {
         active: this.buildSelection !== null,
         selected: this.buildSelection,
-        ghostCol: ghost?.col ?? -1,
-        ghostRow: ghost?.row ?? -1,
-        valid: ghost?.valid ?? false,
+        ghostCol: moveGhost?.col ?? ghost?.col ?? -1,
+        ghostRow: moveGhost?.row ?? ghost?.row ?? -1,
+        valid: moveGhost?.valid ?? ghost?.valid ?? false,
+        moveActive: this.moveMode,
+        movingId: this.moveBuildingId,
       },
       waveActive: this.waveInProgress,
       waveCleared: this.state.dayWaveCleared,

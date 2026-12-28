@@ -26,6 +26,7 @@ import {
   isEquipSlot,
 } from '../game/data';
 import { goldGuaranteeNeed, shouldGuaranteeGold } from '../game/fishing';
+import { useClayTheme } from '../game/clay';
 import { GameScene } from '../game/GameScene';
 import {
   addItem,
@@ -138,6 +139,7 @@ const HELP_ITEMS: { keys: string[]; title: string; text: string }[] = [
   { keys: ['Tab'], title: '切换领队', text: '岛主与吕布互换领队；一人重伤时自动切换，另一人继续作战。' },
   { keys: ['E'], title: '岛心互动', text: '靠近岛心小屋或直接点击小屋：休息到夜晚、睡觉进入次日。' },
   { keys: ['B', '1–4'], title: '建造', text: '打开建造栏，1–4 选择钓台 / 厨房 / 仓库 / 箭塔，点击岛上绿色空地放置；右键或 Esc 取消。' },
+  { keys: ['M'], title: '移动建筑', text: '进入布局模式后点击已建好的建筑，再点岛上空地即可搬家；不消耗材料。右键回退 / Esc 取消。' },
   { keys: ['K'], title: '衣装间', text: '更换上装 / 下装 / 帽饰 / 饰品：纸娃娃立绘、部位槽位图标、HUD 衣装条与岛上外观同步更新，并改变生命上限。' },
   { keys: ['C'], title: '复印台', text: '仅【无限复制】天赋可用：复制资源/食物/钓竿，数量翻倍、品质降 1 档；M1 冷却 90 秒。' },
   { keys: ['T', 'I', 'N'], title: '交易 / 背包 / 命盘', text: 'T 码头交易，I 查看背包与装备，N 查看天赋、特质与统计。' },
@@ -159,6 +161,7 @@ export class App {
 
   private buildActive = false;
   private buildSelected: BuildingType | null = null;
+  private moveActive = false;
 
   private touchMode = false;
 
@@ -222,6 +225,7 @@ export class App {
         modal: this.modalKind,
         buildActive: this.buildActive,
         buildSelected: this.buildSelected,
+        moveActive: this.moveActive,
         selectedEquipSlot: this.selectedEquipSlot,
         sceneReady: this.sceneReady,
         touchMode: this.touchMode,
@@ -505,6 +509,7 @@ export class App {
     this.selectedEquipSlot = 'top';
     this.buildActive = false;
     this.buildSelected = null;
+    this.moveActive = false;
     this.hudCache.clear();
     const root = byId('modal-root');
     root.classList.add('hidden');
@@ -549,21 +554,22 @@ export class App {
       });
       this.canvasObserver.observe(parent);
     }
+    const clay = useClayTheme();
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       parent,
       width: 1280,
       height: 720,
-      backgroundColor: '#2a7fd4',
-      pixelArt: true,
-      roundPixels: true,
+      backgroundColor: clay ? '#5ab6ef' : '#2a7fd4',
+      pixelArt: !clay,
+      roundPixels: !clay,
       scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
         width: 1280,
         height: 720,
       },
-      render: { antialias: false, pixelArt: true, roundPixels: true },
+      render: { antialias: clay, pixelArt: !clay, roundPixels: !clay },
       audio: { noAudio: true },
       scene: [GameScene],
     });
@@ -624,6 +630,7 @@ export class App {
     this.pendingTutorial = false;
     this.buildActive = false;
     this.buildSelected = null;
+    this.moveActive = false;
     this.channelMessages = [];
     setGameApi(null);
     byId('game-canvas').innerHTML = '';
@@ -660,6 +667,20 @@ export class App {
         this.refreshBuildPalette();
         this.refreshActionbarDynamic();
         this.updateBuildPaletteAffordability();
+      },
+      onMoveModeChanged: (active, movingId) => {
+        this.moveActive = active;
+        this.refreshActionbarDynamic();
+        const hint = byId('canvas-hint');
+        if (active) {
+          hint.textContent =
+            movingId === null
+              ? '移动模式：点击要移动的建筑 · 右键 / Esc 取消'
+              : '点击岛上空地放下建筑 · 再次点击建筑 / 右键重新选择 · Esc 取消';
+          hint.classList.remove('hidden');
+        } else if (!this.buildActive) {
+          hint.classList.add('hidden');
+        }
       },
       onLvBuAutoFish: () => {
         if (this.state) saveRun(this.state);
@@ -705,7 +726,7 @@ export class App {
     if (this.hintTimer !== null) window.clearTimeout(this.hintTimer);
     this.hintTimer = window.setTimeout(() => {
       this.hintTimer = null;
-      if (!this.buildActive) hint.classList.add('hidden');
+      if (!this.buildActive && !this.moveActive) hint.classList.add('hidden');
     }, ms);
   }
 
@@ -853,6 +874,7 @@ export class App {
     bar.innerHTML = `
       <button type="button" class="abtn" data-act="cast"><span class="ab-glyph" style="--ab-color:#5cd6ff">钓</span>抛竿<span class="kbd">F</span></button>
       <button type="button" class="abtn" data-act="toggle-build"><span class="ab-glyph" style="--ab-color:#ffb15c">建</span>建造<span class="kbd">B</span></button>
+      <button type="button" class="abtn" data-act="toggle-move"><span class="ab-glyph" style="--ab-color:#7bd88f">移</span>移动<span class="kbd">M</span></button>
       <button type="button" class="abtn" data-act="open-equip"><span class="ab-glyph" style="--ab-color:#ff8fd0">衣</span>衣装<span class="kbd">K</span></button>
       ${copyBtn}
       <button type="button" class="abtn" data-act="open-trade"><span class="ab-glyph" style="--ab-color:#ffcf5c">商</span>交易<span class="kbd">T</span></button>
@@ -871,6 +893,8 @@ export class App {
     if (soupCount) soupCount.textContent = `×${countItem(this.state.inventory, 'soup')}`;
     const buildBtn = byId('actionbar').querySelector<HTMLElement>('[data-act="toggle-build"]');
     if (buildBtn) buildBtn.classList.toggle('active', this.buildActive);
+    const moveBtn = byId('actionbar').querySelector<HTMLElement>('[data-act="toggle-move"]');
+    if (moveBtn) moveBtn.classList.toggle('active', this.moveActive);
   }
 
   private refreshBuildPalette(): void {
@@ -961,6 +985,21 @@ export class App {
     if (!this.scene) return;
     this.scene.setBuildType(type);
     sfx.play('click');
+  }
+
+  private toggleMove(): void {
+    if (!this.scene || !this.state) return;
+    if (this.modalKind) return;
+    if (this.moveActive) {
+      this.scene.cancelMoveMode();
+      sfx.play('click');
+      return;
+    }
+    if (!this.state.buildings.some((b) => b.hp > 0)) {
+      this.toast('岛上还没有可移动的建筑，先建造一座吧', 'info');
+      return;
+    }
+    this.scene.setMoveMode(true);
   }
 
   // ================================================================ channels
@@ -1786,6 +1825,9 @@ export class App {
       case 'toggle-build':
         this.toggleBuild();
         break;
+      case 'toggle-move':
+        this.toggleMove();
+        break;
       case 'build-select': {
         const type = el.dataset.type as BuildingType | undefined;
         if (type && type in BUILDINGS) this.selectBuild(type);
@@ -1936,6 +1978,18 @@ export class App {
       }
       return;
     }
+    if (this.moveActive) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.scene?.cancelMoveMode();
+        return;
+      }
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        this.toggleMove();
+        return;
+      }
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       const sb = byId('sidebar');
@@ -1955,6 +2009,9 @@ export class App {
     switch (e.key.toLowerCase()) {
       case 'b':
         this.toggleBuild();
+        break;
+      case 'm':
+        this.toggleMove();
         break;
       case 'k':
         this.openEquipModal();

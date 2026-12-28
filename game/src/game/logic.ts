@@ -376,7 +376,13 @@ function rectsOverlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-export function isAreaFree(col: number, row: number, size: number, state: RunState): boolean {
+export function isAreaFree(
+  col: number,
+  row: number,
+  size: number,
+  state: RunState,
+  ignoreBuildingId?: number,
+): boolean {
   if (col < 0 || row < 0 || col + size > ISLAND.cols || row + size > ISLAND.rows) return false;
   const normalized: Rect = {
     x: ISLAND.x + col * ISLAND.tile,
@@ -389,6 +395,7 @@ export function isAreaFree(col: number, row: number, size: number, state: RunSta
   if (rectsOverlap(normalized, coreRectPx())) return false;
   for (const b of state.buildings) {
     if (b.hp <= 0) continue;
+    if (ignoreBuildingId !== undefined && b.id === ignoreBuildingId) continue;
     if (rectsOverlap(normalized, buildingRectPx(b))) return false;
   }
   return true;
@@ -446,6 +453,32 @@ export function placeBuilding(
 
 export function hasBuilding(state: Pick<RunState, 'buildings'>, type: BuildingType): boolean {
   return state.buildings.some((b) => b.type === type && b.hp > 0);
+}
+
+export type MoveResult =
+  | { ok: true; building: BuildingInstance; unchanged: boolean }
+  | { ok: false; reason: string };
+
+export function canMoveBuilding(state: RunState, id: number, col: number, row: number): boolean {
+  const b = state.buildings.find((x) => x.id === id && x.hp > 0);
+  if (!b) return false;
+  return isAreaFree(col, row, BUILDINGS[b.type].size, state, b.id);
+}
+
+export function moveBuilding(state: RunState, id: number, col: number, row: number): MoveResult {
+  const b = state.buildings.find((x) => x.id === id && x.hp > 0);
+  if (!b) return { ok: false, reason: '没有找到这座建筑' };
+  const size = BUILDINGS[b.type].size;
+  if (col < 0 || row < 0 || col + size > ISLAND.cols || row + size > ISLAND.rows) {
+    return { ok: false, reason: '超出小岛范围' };
+  }
+  if (!isAreaFree(col, row, size, state, b.id)) {
+    return { ok: false, reason: '这里放不下，请换一块空地' };
+  }
+  if (b.col === col && b.row === row) return { ok: true, building: b, unchanged: true };
+  b.col = col;
+  b.row = row;
+  return { ok: true, building: b, unchanged: false };
 }
 
 export interface CopyResult {

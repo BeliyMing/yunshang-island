@@ -329,6 +329,59 @@ async function main() {
     assert(sBuild.buildCount === 3 && sBuild.buildings.length === 3, '三座建筑全部落成');
     pass('建造模式：1–4 切换 + 点击空地放置厨房/钓台/箭塔，B 退出');
 
+    // ---------- 4b. 移动建筑（M 移动模式）
+    const invTotals = async () =>
+      page.evaluate(() => {
+        const inv = window.__yunshang.getState().inventory;
+        const sum = (prefix) =>
+          Object.entries(inv).filter(([k]) => k.startsWith(prefix)).reduce((a, [, v]) => a + v, 0);
+        return { wood: sum('wood|'), stone: sum('stone|') };
+      });
+    const invBeforeMove = await invTotals();
+    await key('m');
+    await retry(async () => (await ui()).moveActive === true, { label: 'move mode on' });
+    assert((await page.locator('[data-act="toggle-move"]').getAttribute('class')).includes('active'), '移动按钮高亮');
+    assert((await page.locator('#canvas-hint').textContent()).includes('移动模式'), '移动模式提示文案');
+    const dockBefore = (await state()).buildings.find((b) => b.type === 'dock');
+    await clickWorld(208, 148); // 选中 col0,row2 的钓台
+    await retry(async () => (await snap()).buildMode.movingId === dockBefore.id, { label: 'dock picked' });
+    {
+      const box = await canvasBox();
+      await page.mouse.move(box.x + (240 / 640) * box.width, box.y + (276 / 360) * box.height);
+      await page.waitForTimeout(180);
+      await page.screenshot({ path: path.join(SHOTS, '07b-move-mode.png') });
+    }
+    await clickWorld(240, 276); // col1,row6 空地
+    await retry(async () => {
+      const d = (await state()).buildings.find((b) => b.type === 'dock');
+      return !!d && d.col === 1 && d.row === 6;
+    }, { label: 'dock moved' });
+    await retry(async () => (await ui()).moveActive === false, { label: 'move mode auto off' });
+    const invAfterMove = await invTotals();
+    assert(invAfterMove.wood === invBeforeMove.wood && invAfterMove.stone === invBeforeMove.stone, '移动不消耗材料');
+    const snapAfterMove = await snap();
+    const dockSnap = snapAfterMove.buildings.find((b) => b.type === 'dock');
+    assert(!!dockSnap && dockSnap.x === 224 && dockSnap.y === 260, '钓台像素坐标同步更新');
+    assert((await state()).buildings.length === 3, '建筑数量不变');
+    await key('m');
+    await retry(async () => (await ui()).moveActive === true, { label: 'move mode on again' });
+    const kitchenBefore = (await state()).buildings.find((b) => b.type === 'kitchen');
+    await clickWorld(224, 100); // 选中 col0,row0 的厨房
+    await retry(async () => (await snap()).buildMode.movingId === kitchenBefore.id, { label: 'kitchen picked' });
+    await clickWorld(304, 180); // 岛心：不可放置
+    await page.waitForTimeout(160);
+    const snapReject = await snap();
+    assert(
+      snapReject.buildMode.moveActive === true && snapReject.buildMode.movingId === kitchenBefore.id,
+      '压岛心被拒绝且保持选中',
+    );
+    const kAfter = (await state()).buildings.find((b) => b.type === 'kitchen');
+    assert(kAfter.col === 0 && kAfter.row === 0, '厨房原地未动');
+    await key('Escape');
+    await retry(async () => (await ui()).moveActive === false, { label: 'esc exits move mode' });
+    assert((await modal()) === null, 'Esc 只取消移动模式，不弹菜单');
+    pass('移动建筑：M 进入、点建筑再点空地搬家，压岛心拒绝、Esc 取消，不耗材料');
+
     // ---------- 5. 复印台（无限复制）
     await key('c');
     await waitModal('copy');

@@ -85,6 +85,8 @@ export interface GameSnapshot {
     ghostCol: number;
     ghostRow: number;
     valid: boolean;
+    moveActive: boolean;
+    movingId: number | null;
   };
   waveActive: boolean;
   waveCleared: boolean;
@@ -103,6 +105,7 @@ export interface GameApi {
   onLvBuJoined(): void;
   onDefenseResult(result: 'win' | 'lose'): void;
   onBuildModeChanged(active: boolean, selected: BuildingType | null): void;
+  onMoveModeChanged?(active: boolean, movingId: number | null): void;
   onLvBuAutoFish?: () => void;
   requestSave(silent?: boolean): void;
   isUiPaused(): boolean;

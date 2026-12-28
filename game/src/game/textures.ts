@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
+import { buildClayTextures, drawClayPlayerTexture, useClayTheme } from './clay';
 import { drawPlayerPixels, PLAYER_TEX_H, PLAYER_TEX_W } from './outfits';
+import { applyStylePass, drawBgOverlay, drawThemedGrassTile } from './style-art';
+import { activeTheme, type StyleTheme } from './style-theme';
 import type { EquipLoadout } from './types';
 
 type Ctx = CanvasRenderingContext2D;
@@ -10,6 +13,7 @@ function makeTexture(
   w: number,
   h: number,
   draw: (ctx: Ctx) => void,
+  post?: StyleTheme | null,
 ): void {
   if (scene.textures.exists(key)) return;
   const texture = scene.textures.createCanvas(key, w, h);
@@ -18,6 +22,7 @@ function makeTexture(
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, w, h);
   draw(ctx);
+  if (post) applyStylePass(ctx, w, h, post);
   texture.refresh();
 }
 
@@ -84,9 +89,9 @@ function lcg(seed: number): () => number {
 // 背景（1280×720，逻辑 640×360 的 2 倍）
 // ============================================================
 
-type BgMode = 'day' | 'dusk' | 'night';
+export type BgMode = 'day' | 'dusk' | 'night';
 
-interface SkyPalette {
+export interface SkyPalette {
   top: string;
   mid: string;
   bottom: string;
@@ -280,8 +285,8 @@ function cloudSeaRow(
   }
 }
 
-function drawBackground(ctx: Ctx, mode: BgMode): void {
-  const p = SKY[mode];
+function drawBackground(ctx: Ctx, mode: BgMode, paletteOverride?: Partial<SkyPalette>): void {
+  const p = paletteOverride ? { ...SKY[mode], ...paletteOverride } : SKY[mode];
   skyBands(ctx, p.top, p.mid, p.bottom);
   const rand = lcg(mode === 'day' ? 11 : mode === 'dusk' ? 23 : 37);
 
@@ -1727,12 +1732,41 @@ function drawMoon(ctx: Ctx): void {
 // ============================================================
 
 export function createAllTextures(scene: Phaser.Scene): void {
-  makeTexture(scene, 'bg-day', BG_W, BG_H, (ctx) => drawBackground(ctx, 'day'));
-  makeTexture(scene, 'bg-dusk', BG_W, BG_H, (ctx) => drawBackground(ctx, 'dusk'));
-  makeTexture(scene, 'bg-night', BG_W, BG_H, (ctx) => drawBackground(ctx, 'night'));
+  if (useClayTheme()) {
+    buildClayTextures(scene);
+    makeTexture(scene, 'moon', 56, 56, drawMoon);
+    makeTexture(scene, 'px', 4, 4, (ctx) => R(ctx, 0, 0, 4, 4, '#ffffff'));
+    makeTexture(scene, 'glow', 128, 128, (ctx) => {
+      const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255,224,140,0.85)');
+      g.addColorStop(0.45, 'rgba(255,200,100,0.35)');
+      g.addColorStop(1, 'rgba(255,190,80,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    });
+    makeTexture(scene, 'moon-glow', 128, 128, (ctx) => {
+      const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+      g.addColorStop(0, 'rgba(210,225,255,0.5)');
+      g.addColorStop(1, 'rgba(180,200,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    });
+    return;
+  }
+  const th = activeTheme();
+  const post = th;
+  const bg = (mode: BgMode) => (ctx: Ctx) => {
+    drawBackground(ctx, mode, th && mode === 'day' ? th.daySky : undefined);
+    if (th && mode === 'day') drawBgOverlay(ctx, th);
+  };
+  makeTexture(scene, 'bg-day', BG_W, BG_H, bg('day'));
+  makeTexture(scene, 'bg-dusk', BG_W, BG_H, bg('dusk'));
+  makeTexture(scene, 'bg-night', BG_W, BG_H, bg('night'));
 
   for (let i = 0; i < 4; i += 1) {
-    makeTexture(scene, `grass-${i}`, 64, 64, (ctx) => drawGrassTile(ctx, i));
+    makeTexture(scene, `grass-${i}`, 64, 64, (ctx) =>
+      th ? drawThemedGrassTile(ctx, i, th) : drawGrassTile(ctx, i),
+    );
   }
   makeTexture(scene, 'island-under', 560, 128, drawIslandUnder);
 
@@ -1748,6 +1782,7 @@ export function createAllTextures(scene: Phaser.Scene): void {
       },
       'white',
     ),
+    post,
   );
   makeTexture(scene, 'cloud-rain', 120, 76, (ctx) =>
     drawCloud(
@@ -1761,6 +1796,7 @@ export function createAllTextures(scene: Phaser.Scene): void {
       },
       'rain',
     ),
+    post,
   );
   makeTexture(scene, 'cloud-color', 120, 76, (ctx) =>
     drawCloud(
@@ -1774,6 +1810,7 @@ export function createAllTextures(scene: Phaser.Scene): void {
       },
       'color',
     ),
+    post,
   );
   makeTexture(scene, 'cloud-gold', 120, 76, (ctx) =>
     drawCloud(
@@ -1787,6 +1824,7 @@ export function createAllTextures(scene: Phaser.Scene): void {
       },
       'gold',
     ),
+    post,
   );
   makeTexture(scene, 'cloud-black', 120, 76, (ctx) =>
     drawCloud(
@@ -1800,18 +1838,19 @@ export function createAllTextures(scene: Phaser.Scene): void {
       },
       'black',
     ),
+    post,
   );
 
-  makeTexture(scene, 'core', 200, 216, drawCore);
-  makeTexture(scene, 'bld-warehouse', 136, 156, drawWarehouse);
-  makeTexture(scene, 'bld-kitchen', 136, 156, drawKitchen);
-  makeTexture(scene, 'bld-dock', 64, 96, drawDock);
-  makeTexture(scene, 'bld-tower', 64, 112, drawTower);
+  makeTexture(scene, 'core', 200, 216, drawCore, post);
+  makeTexture(scene, 'bld-warehouse', 136, 156, drawWarehouse, post);
+  makeTexture(scene, 'bld-kitchen', 136, 156, drawKitchen, post);
+  makeTexture(scene, 'bld-dock', 64, 96, drawDock, post);
+  makeTexture(scene, 'bld-tower', 64, 112, drawTower, post);
 
-  makeTexture(scene, 'lvbu-0', 80, 96, (ctx) => drawLvBu(ctx, 0));
-  makeTexture(scene, 'lvbu-1', 80, 96, (ctx) => drawLvBu(ctx, 1));
-  makeTexture(scene, 'pig-0', 56, 56, (ctx) => drawPigman(ctx, 0));
-  makeTexture(scene, 'pig-1', 56, 56, (ctx) => drawPigman(ctx, 1));
+  makeTexture(scene, 'lvbu-0', 80, 96, (ctx) => drawLvBu(ctx, 0), post);
+  makeTexture(scene, 'lvbu-1', 80, 96, (ctx) => drawLvBu(ctx, 1), post);
+  makeTexture(scene, 'pig-0', 56, 56, (ctx) => drawPigman(ctx, 0), post);
+  makeTexture(scene, 'pig-1', 56, 56, (ctx) => drawPigman(ctx, 1), post);
   makeTexture(scene, 'moon', 56, 56, drawMoon);
 
   makeTexture(scene, 'px', 4, 4, (ctx) => R(ctx, 0, 0, 4, 4, '#ffffff'));
@@ -1834,6 +1873,11 @@ export function createAllTextures(scene: Phaser.Scene): void {
 
 /** 按当前衣装重绘岛主立绘纹理（player-fit-0 / player-fit-1，64×76 高清像素）。换装后原地刷新，场景精灵立即生效。 */
 export function createPlayerOutfitTexture(scene: Phaser.Scene, equipment: EquipLoadout): void {
+  if (useClayTheme()) {
+    drawClayPlayerTexture(scene);
+    return;
+  }
+  const th = activeTheme();
   for (const frame of [0, 1]) {
     const key = `player-fit-${frame}`;
     const draw = (ctx: Ctx) => drawPlayerPixels(ctx, frame, equipment);
@@ -1843,9 +1887,10 @@ export function createPlayerOutfitTexture(scene: Phaser.Scene, equipment: EquipL
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, PLAYER_TEX_W, PLAYER_TEX_H);
       draw(ctx);
+      if (th) applyStylePass(ctx, PLAYER_TEX_W, PLAYER_TEX_H, th);
       existing.refresh();
     } else {
-      makeTexture(scene, key, PLAYER_TEX_W, PLAYER_TEX_H, draw);
+      makeTexture(scene, key, PLAYER_TEX_W, PLAYER_TEX_H, draw, th);
     }
   }
 }

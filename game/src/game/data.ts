@@ -17,7 +17,7 @@ import type {
 } from './types';
 
 export const GAME_TITLE = '全民空岛：云上岛主';
-export const M1_VERSION = 'M1 灰盒原型 0.1.0';
+export const M1_VERSION = 'M1 灰盒原型 0.2.0';
 export const SAVE_VERSION = 1;
 
 export const DAY_DURATION = 1200;
