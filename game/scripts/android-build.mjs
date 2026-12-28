@@ -24,7 +24,7 @@ const run = (cmd, args, cwd) => {
 };
 
 run('npx', ['cap', 'sync', 'android'], root);
-run('gradlew.bat', ['assembleDebug', '--no-daemon', '--console=plain'], androidDir);
+run('gradlew.bat', ['clean', 'assembleDebug', '--no-daemon', '--console=plain'], androidDir);
 
 const apkSrc = path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));

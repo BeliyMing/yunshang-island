@@ -2,7 +2,7 @@
 
 Q 版冒险建造游戏（背景基于小说《全民空岛：我能无限复制》）的 M1 网页验收版。
 纯本地离线：TypeScript + Phaser 3 + Vite，无外部字体或网络请求。
-默认画风为「方案 C · 糖果花园 · 春日花海」黏土手办 3D：`public/clay/` 存放 12 张黏土原图，
+默认画风为「方案 C · 糖果花园 · 春日花海」黏土手办 3D：`public/clay/` 存放 12 张黏土素材（已由 `scripts/optimize-clay.mjs` 压缩为 WebP，总量约 300KB，避免首屏加载慢），
 运行时由 `src/game/clay.ts` 自动抠除洋红/浅粉背景、裁切缩放并生成背景 / 地面 / 岛崖 / 岛心 / 建筑 / 岛主 / 吕布 / 猪人 / 云团纹理，
 黄昏与夜晚由同一套背景调色生成；`?style=s1|s2|s3` 仍保留旧的像素候选预览（`style-theme.ts` / `style-art.ts`）。
 应用图标为选定的 Q 版岛主头像（`design/icon-options/icon-option-02`）。

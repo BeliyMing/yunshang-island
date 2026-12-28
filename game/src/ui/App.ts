@@ -590,7 +590,7 @@ export class App {
         s = null;
       }
       if (!s || !s.sys || !s.sys.settings.active) {
-        if (attempt < 60) window.setTimeout(() => tryGet(attempt + 1), 25);
+        if (attempt < 600) window.setTimeout(() => tryGet(attempt + 1), 50);
         return;
       }
       this.scene = s;

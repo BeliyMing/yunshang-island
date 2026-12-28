@@ -25,7 +25,7 @@ const RAW_KEYS = [
 
 export function preloadClay(scene: Phaser.Scene): void {
   for (const k of RAW_KEYS) {
-    if (!scene.textures.exists(`raw-${k}`)) scene.load.image(`raw-${k}`, `clay/${k}.png`);
+    if (!scene.textures.exists(`raw-${k}`)) scene.load.image(`raw-${k}`, `clay/${k}.webp`);
   }
 }
 

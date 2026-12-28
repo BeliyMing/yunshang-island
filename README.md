@@ -1,7 +1,7 @@
 # 全民空岛：云上岛主
 
 以小说《全民空岛：我能无限复制》为背景的 Q 版冒险建造游戏（M1 验收版 v0.2.0，画风 C「糖果花园 · 春日花海」黏土手办 3D + 深蓝描金 UI）。
-纯本地离线：TypeScript + Phaser 3 + Vite，黏土美术素材随包本地加载（`game/public/clay/`），无外部素材与网络请求；
+纯本地离线：TypeScript + Phaser 3 + Vite，黏土美术素材随包本地加载（`game/public/clay/`，已压缩为 WebP，约 300KB），无外部素材与网络请求；
 应用图标采用选定的 Q 版岛主头像（`game/design/icon-options/icon-option-02`），由 `game/scripts/make-icons.mjs` 统一生成 Web / Electron / Android 全尺寸图标。
 
 - 在线试玩（GitHub Pages，直接运行完整游戏包，不做网页简化）：https://beliyming.github.io/yunshang-island/
